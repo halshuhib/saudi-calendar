@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.1</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.2</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -194,6 +194,37 @@
             .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
             #calendarTable { min-width: 900px; }
         }
+
+        /* التقاط PDF السنوي: عرض سطح مكتب كامل بنسبة A3 أفقية، مؤقتاً أثناء التوليد فقط */
+        body.pdf-capturing { overflow: hidden !important; }
+        body.pdf-capturing #monthlyView { display: none !important; }
+        body.pdf-capturing #yearlyMain {
+            display: flex !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            justify-content: flex-start !important;
+        }
+        body.pdf-capturing #printArea, #printArea.pdf-capture-area {
+            width: 1440px !important;
+            max-width: 1440px !important;
+            height: 1018px !important;
+            flex: 0 0 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            margin: 0 !important;
+        }
+        #printArea.pdf-capture-area #headerBar, #printArea.pdf-capture-area #legendBar { flex: 0 0 auto !important; }
+        #printArea.pdf-capture-area .table-container {
+            flex: 1 1 auto !important;
+            overflow: visible !important;
+            width: 100% !important;
+        }
+        #printArea.pdf-capture-area #calendarTable {
+            width: 100% !important;
+            height: 100% !important;
+            min-width: 0 !important;
+        }
+        #printArea.pdf-capture-area #calendarTable .cal-row { height: auto !important; }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -221,7 +252,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8.1 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.2 (أم القرى دقيق)</span>
                 </span>
             </div>
 
@@ -280,7 +311,7 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.1</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.2</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
@@ -1452,7 +1483,7 @@
         }
 
 
-        // ===== مزايا v3.8.1 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        // ===== مزايا v3.8.2 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
         let viewMode = 'year';
         let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
 
@@ -1576,7 +1607,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.1//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.2//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -1606,6 +1637,56 @@
             });
         }
 
+        function waitForPaint() {
+            return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+
+        // يبدّل مؤقتاً إلى العرض السنوي الكامل بعرض سطح مكتب لتصدير PDF/الطباعة،
+        // ثم يعيد عرض المستخدم السابق دون تغيير أي إعداد محفوظ.
+        async function withYearlyViewForExport(task) {
+            const prevMode = viewMode;
+            const prevScrollX = window.scrollX, prevScrollY = window.scrollY;
+            const area = document.getElementById('printArea');
+            const prevAreaStyle = area.getAttribute('style');
+            try {
+                if (prevMode !== 'year') setViewMode('year');
+                renderCalendar();
+                document.body.classList.add('pdf-capturing');
+                // فئة وأنماط مباشرة على منطقة الالتقاط نفسها، لأن مكتبة التصوير
+                // تستنسخ المنطقة وحدها وقد لا ترى محددات body داخل النسخة.
+                area.classList.add('pdf-capture-area');
+                area.style.width = '1440px';
+                area.style.maxWidth = '1440px';
+                area.style.height = '1018px';
+                if (document.fonts && document.fonts.ready) {
+                    await Promise.race([
+                        document.fonts.ready,
+                        new Promise(resolve => setTimeout(resolve, 1500))
+                    ]);
+                }
+                const logo = document.getElementById('imgLogo');
+                if (logo && logo.src && logo.decode) {
+                    try { await logo.decode(); } catch (e) { /* الشعار اختياري */ }
+                }
+                await waitForPaint();
+                await new Promise(resolve => setTimeout(resolve, 60));
+                await waitForPaint();
+                const rows = document.querySelectorAll('#calendarBody tr').length;
+                const rect = area.getBoundingClientRect();
+                if (rows < 12 || rect.width < 1400 || rect.height < 1000) {
+                    throw new Error('yearly-view-not-ready');
+                }
+                return await task(area);
+            } finally {
+                document.body.classList.remove('pdf-capturing');
+                area.classList.remove('pdf-capture-area');
+                if (prevAreaStyle === null) area.removeAttribute('style');
+                else area.setAttribute('style', prevAreaStyle);
+                if (prevMode !== 'year') setViewMode(prevMode);
+                window.scrollTo(prevScrollX, prevScrollY);
+            }
+        }
+
         async function sharePdf() {
             const btn = document.getElementById('btnSharePdf');
             const oldText = btn.textContent;
@@ -1616,29 +1697,32 @@
                 await loadScriptOnce('https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.8/dist/index.js');
                 await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
                 if (!window.modernScreenshot || !window.modernScreenshot.domToCanvas) throw new Error('screenshot-lib');
-                const area = document.getElementById('printArea');
-                const rect = area.getBoundingClientRect();
-                const cssW = Math.max(1, Math.ceil(rect.width || area.scrollWidth));
-                const cssH = Math.max(1, Math.ceil(rect.height || area.scrollHeight));
-                // حدود آمنة لـ iOS Safari: لا بعد يتجاوز ~8000px ولا مساحة تتجاوز ~16.7Mpx
-                const MAX_DIM = 8000, MAX_AREA = 16777216;
-                let scale = Math.min(2, MAX_DIM / cssW, MAX_DIM / cssH, Math.sqrt(MAX_AREA / (cssW * cssH)));
-                scale = Math.max(0.5, Math.floor(scale * 100) / 100);
-                const canvas = await window.modernScreenshot.domToCanvas(area, {
-                    scale,
-                    backgroundColor: '#ffffff',
-                    maximumCanvasSize: MAX_DIM,
-                    features: { restoreScrollPosition: true }
+                blob = await withYearlyViewForExport(async (area) => {
+                    const rect = area.getBoundingClientRect();
+                    const cssW = Math.max(1, Math.ceil(rect.width || area.scrollWidth));
+                    const cssH = Math.max(1, Math.ceil(rect.height || area.scrollHeight));
+                    // حدود آمنة لـ iOS Safari: لا بعد يتجاوز ~8000px ولا مساحة تتجاوز ~16.7Mpx
+                    const MAX_DIM = 8000, MAX_AREA = 16777216;
+                    let scale = Math.min(2, MAX_DIM / cssW, MAX_DIM / cssH, Math.sqrt(MAX_AREA / (cssW * cssH)));
+                    scale = Math.max(0.5, Math.floor(scale * 100) / 100);
+                    const canvas = await window.modernScreenshot.domToCanvas(area, {
+                        scale,
+                        width: cssW,
+                        height: cssH,
+                        backgroundColor: '#ffffff',
+                        maximumCanvasSize: MAX_DIM,
+                        features: { restoreScrollPosition: true }
+                    });
+                    if (!canvas || !canvas.width || !canvas.height) throw new Error('empty-canvas');
+                    const img = canvas.toDataURL('image/jpeg', 0.9);
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+                    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+                    const ratio = Math.min(pw / canvas.width, ph / canvas.height);
+                    const w = canvas.width * ratio, h = canvas.height * ratio;
+                    pdf.addImage(img, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h);
+                    return pdf.output('blob');
                 });
-                if (!canvas || !canvas.width || !canvas.height) throw new Error('empty-canvas');
-                const img = canvas.toDataURL('image/jpeg', 0.9);
-                const { jsPDF } = window.jspdf;
-                const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
-                const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
-                const ratio = Math.min(pw / canvas.width, ph / canvas.height);
-                const w = canvas.width * ratio, h = canvas.height * ratio;
-                pdf.addImage(img, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h);
-                blob = pdf.output('blob');
             } catch (e) {
                 console.error('sharePdf generation failed', e);
                 alert('تعذر توليد PDF على هذا الجهاز. جرّب زر «طباعة / PDF» ثم احفظه أو شاركه من نافذة الطباعة.');
@@ -2391,8 +2475,25 @@
                 renderCalendar();
             });
 
-            document.getElementById('btnPrint').addEventListener('click', () => {
+            document.getElementById('btnPrint').addEventListener('click', async () => {
+                const prevMode = viewMode;
+                if (prevMode !== 'year') setViewMode('year');
+                renderCalendar();
+                if (document.fonts && document.fonts.ready) {
+                    try { await document.fonts.ready; } catch (e) { /* متابعة الطباعة */ }
+                }
+                await waitForPaint();
+                let restored = false;
+                const restore = () => {
+                    if (restored) return;
+                    restored = true;
+                    if (prevMode !== 'year') setViewMode(prevMode);
+                };
+                window.addEventListener('afterprint', restore, { once: true });
                 window.print();
+                // احتياط لمتصفحات لا تطلق afterprint بانتظام؛ قواعد @media print
+                // تُبقي العرض السنوي ظاهراً أثناء الطباعة نفسها.
+                setTimeout(restore, 3000);
             });
 
             document.getElementById('btnExportIcs').addEventListener('click', exportIcs);
