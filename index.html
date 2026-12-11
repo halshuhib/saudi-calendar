@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.1</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -221,7 +221,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.1 (أم القرى دقيق)</span>
                 </span>
             </div>
 
@@ -250,9 +250,9 @@
                 </button>
 
                 <div class="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
-                    <button id="btnExportBackup" class="px-2 py-1 rounded font-semibold text-xs text-amber-300 hover:bg-slate-700" title="تصدير نسخة احتياطية">💾 تصدير</button>
-                    <label class="px-2 py-1 rounded font-semibold text-xs text-emerald-300 hover:bg-slate-700 cursor-pointer" title="استيراد نسخة احتياطية">
-                        📂 استيراد
+                    <button id="btnExportBackup" class="px-2 py-1 rounded font-semibold text-xs text-amber-300 hover:bg-slate-700" title="تصدير نسخة احتياطية من الإعدادات">💾 نسخة احتياطية</button>
+                    <label class="px-2 py-1 rounded font-semibold text-xs text-emerald-300 hover:bg-slate-700 cursor-pointer" title="استعادة نسخة احتياطية من الإعدادات">
+                        📂 استعادة
                         <input id="inputImportBackup" type="file" accept=".json" class="hidden">
                     </label>
                 </div>
@@ -280,7 +280,7 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.1</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
@@ -1452,7 +1452,7 @@
         }
 
 
-        // ===== مزايا v3.8 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        // ===== مزايا v3.8.1 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
         let viewMode = 'year';
         let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
 
@@ -1576,7 +1576,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.1//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -1611,31 +1611,64 @@
             const oldText = btn.textContent;
             btn.disabled = true;
             btn.textContent = '⏳ جارٍ توليد PDF...';
+            let blob = null, fileName = `saudi-calendar-${state.year}.pdf`;
             try {
-                await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+                await loadScriptOnce('https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.8/dist/index.js');
                 await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+                if (!window.modernScreenshot || !window.modernScreenshot.domToCanvas) throw new Error('screenshot-lib');
                 const area = document.getElementById('printArea');
-                const canvas = await html2canvas(area, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-                const img = canvas.toDataURL('image/jpeg', 0.92);
+                const rect = area.getBoundingClientRect();
+                const cssW = Math.max(1, Math.ceil(rect.width || area.scrollWidth));
+                const cssH = Math.max(1, Math.ceil(rect.height || area.scrollHeight));
+                // حدود آمنة لـ iOS Safari: لا بعد يتجاوز ~8000px ولا مساحة تتجاوز ~16.7Mpx
+                const MAX_DIM = 8000, MAX_AREA = 16777216;
+                let scale = Math.min(2, MAX_DIM / cssW, MAX_DIM / cssH, Math.sqrt(MAX_AREA / (cssW * cssH)));
+                scale = Math.max(0.5, Math.floor(scale * 100) / 100);
+                const canvas = await window.modernScreenshot.domToCanvas(area, {
+                    scale,
+                    backgroundColor: '#ffffff',
+                    maximumCanvasSize: MAX_DIM,
+                    features: { restoreScrollPosition: true }
+                });
+                if (!canvas || !canvas.width || !canvas.height) throw new Error('empty-canvas');
+                const img = canvas.toDataURL('image/jpeg', 0.9);
                 const { jsPDF } = window.jspdf;
                 const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
                 const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
                 const ratio = Math.min(pw / canvas.width, ph / canvas.height);
                 const w = canvas.width * ratio, h = canvas.height * ratio;
                 pdf.addImage(img, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h);
-                const blob = pdf.output('blob');
-                const file = new File([blob], `saudi-calendar-${state.year}.pdf`, { type: 'application/pdf' });
+                blob = pdf.output('blob');
+            } catch (e) {
+                console.error('sharePdf generation failed', e);
+                alert('تعذر توليد PDF على هذا الجهاز. جرّب زر «طباعة / PDF» ثم احفظه أو شاركه من نافذة الطباعة.');
+                btn.disabled = false;
+                btn.textContent = oldText;
+                return;
+            }
+            const download = () => {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            };
+            try {
+                const file = new File([blob], fileName, { type: 'application/pdf' });
                 if (navigator.canShare && navigator.canShare({ files: [file] })) {
                     await navigator.share({ files: [file], title: 'التقويم السنوي', text: `تقويم عام ${state.year}` });
                 } else {
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(blob);
-                    a.download = file.name;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                    download();
                 }
             } catch (e) {
-                if (e && e.name !== 'AbortError') alert('تعذر توليد PDF، جرّب زر الطباعة / PDF بدلاً منه.');
+                if (e && e.name === 'AbortError') {
+                    // ألغى المستخدم المشاركة؛ ليس خطأ
+                } else {
+                    console.error('sharePdf share failed, downloading instead', e);
+                    download();
+                }
             } finally {
                 btn.disabled = false;
                 btn.textContent = oldText;
