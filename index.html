@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.7 (1448 هـ)</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -178,6 +181,19 @@
         }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+
+        /* تمييز اليوم الحالي دون تعارض مع ألوان المناسبات */
+        .today-cell { box-shadow: inset 0 0 0 2.5px #dc2626 !important; position: relative; }
+        .today-dot { width: 6px; height: 6px; border-radius: 9999px; background: #dc2626; margin: 0 auto; }
+        @media print { .today-cell { box-shadow: inset 0 0 0 2.5px #dc2626 !important; } #yearlyMain { display: flex !important; } #monthlyView { display: none !important; } }
+
+        /* العرض الشهري للجوال */
+        #monthlyView .m-cell { min-height: 52px; }
+        @media (max-width: 768px) {
+            #printArea { max-width: 100% !important; }
+            .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            #calendarTable { min-width: 900px; }
+        }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -205,7 +221,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.7 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8 (أم القرى دقيق)</span>
                 </span>
             </div>
 
@@ -241,6 +257,17 @@
                     </label>
                 </div>
 
+                <div class="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                    <button id="btnViewYear" class="px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white">سنوي</button>
+                    <button id="btnViewMonth" class="px-2.5 py-1 rounded font-bold transition text-xs text-slate-300 hover:text-white">شهري</button>
+                </div>
+
+                <button id="btnExportIcs" class="px-2.5 py-1 bg-teal-700 hover:bg-teal-600 rounded-lg font-semibold transition text-xs" title="تصدير الرواتب والإجازات لتقويم الجوال">📅 ICS</button>
+
+                <button id="btnSharePdf" class="px-2.5 py-1 bg-rose-700 hover:bg-rose-600 rounded-lg font-semibold transition text-xs" title="مشاركة نسخة PDF من الجهاز">📤 مشاركة PDF</button>
+
+                <button id="btnInstallApp" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-bold transition text-xs hidden" title="تثبيت التقويم كتطبيق">⬇️ تثبيت التطبيق</button>
+
                 <button id="btnPrint" class="px-3.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-lg transition shadow-lg text-xs flex items-center gap-1">
                     <span>🖨️ طباعة / PDF</span>
                 </button>
@@ -253,15 +280,21 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.7</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
         </div>
     </div>
 
+    <!-- عدّادات أقرب راتب وإجازة -->
+    <div id="countdownBar" class="no-print bg-white border-b border-slate-300 px-3 py-2 flex flex-wrap gap-2 justify-center text-xs sm:text-sm font-bold text-slate-800"></div>
+
+    <!-- العرض الشهري -->
+    <section id="monthlyView" class="no-print hidden max-w-3xl w-full mx-auto p-2 sm:p-3"></section>
+
     <!-- مساحة التقويم الرئيسية -->
-    <main class="flex-1 flex justify-center items-start p-1 sm:p-3 overflow-auto">
+    <main id="yearlyMain" class="flex-1 flex justify-center items-start p-1 sm:p-3 overflow-auto">
         <div id="printArea" class="bg-white text-slate-900 border-2 border-slate-900 shadow-2xl mx-auto transition-all" style="width: 100%; max-width: 1440px;">
             
             <div id="headerBar" class="w-full flex items-center justify-between px-3 py-1.5 text-white font-bold select-none border-b-2 border-slate-900" style="background-color: #009bb0;">
@@ -908,20 +941,15 @@
         const WEEKDAYS_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
         const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-        const UMM_ALQURA_1448_STARTS = [
-            { m: 1,  length: 29, gYear: 2026, gMonth: 6,  gDay: 16 },
-            { m: 2,  length: 30, gYear: 2026, gMonth: 7,  gDay: 15 },
-            { m: 3,  length: 29, gYear: 2026, gMonth: 8,  gDay: 14 },
-            { m: 4,  length: 30, gYear: 2026, gMonth: 9,  gDay: 12 },
-            { m: 5,  length: 30, gYear: 2026, gMonth: 10, gDay: 12 },
-            { m: 6,  length: 29, gYear: 2026, gMonth: 11, gDay: 11 },
-            { m: 7,  length: 30, gYear: 2026, gMonth: 12, gDay: 10 },
-            { m: 8,  length: 30, gYear: 2027, gMonth: 1,  gDay: 9  },
-            { m: 9,  length: 29, gYear: 2027, gMonth: 2,  gDay: 8  },
-            { m: 10, length: 30, gYear: 2027, gMonth: 3,  gDay: 9  },
-            { m: 11, length: 29, gYear: 2027, gMonth: 4,  gDay: 8  },
-            { m: 12, length: 30, gYear: 2027, gMonth: 5,  gDay: 7  }
-        ];
+        // محرك أم القرى الموحد لكل السنوات عبر Intl islamic-umalqura في الاتجاهين.
+        // التحويل العكسي (هجري إلى ميلادي) يبدأ بتقدير حسابي ثم يصحح بمقارنة
+        // ناتج Intl حتى يطابق التاريخ الهجري المطلوب تماماً، مع تخزين مؤقت.
+        const hijriJdCache = new Map();
+
+        function tabularHijriDayNumber(year, month, day) {
+            return Math.floor((11 * year + 3) / 30) + 354 * year + 30 * month
+                - Math.floor((month - 1) / 2) + day + 1948440 - 385;
+        }
 
         function gregorianToJulian(year, month, day) {
             let y = year;
@@ -949,47 +977,39 @@
             return new Date(year, month - 1, day);
         }
 
-        function hijriToJulian(year, month, day) {
-            if (parseInt(year) === 1448 && month >= 1 && month <= 12) {
-                const info = UMM_ALQURA_1448_STARTS[month - 1];
-                const baseJd = gregorianToJulian(info.gYear, info.gMonth, info.gDay);
-                return baseJd + (day - 1);
+        function julianToHijri(jd) {
+            const gDate = julianToGregorian(jd);
+            const parts = uqFormatter.formatToParts(gDate);
+            let day = 1, month = 1, year = 1448;
+            for (const part of parts) {
+                if (part.type === 'day') day = parseInt(part.value);
+                if (part.type === 'month') month = parseInt(part.value);
+                if (part.type === 'year') year = parseInt(part.value);
             }
-            return Math.floor((11 * year + 3) / 30) + 354 * year + 30 * month - Math.floor((month - 1) / 2) + day + 1948440 - 385;
+            return { year, month, day };
         }
 
-        // التحويل الدقيق الفلكي الموحد لتقويم أم القرى في كلا الوضعين (الهجري والميلادي)
-        function julianToHijri(jd) {
-            try {
-                const gDate = julianToGregorian(jd);
-                const parts = uqFormatter.formatToParts(gDate);
-                let day = 1, month = 1, year = 1448;
-                for (const p of parts) {
-                    if (p.type === 'day') day = parseInt(p.value);
-                    if (p.type === 'month') month = parseInt(p.value);
-                    if (p.type === 'year') year = parseInt(p.value);
-                }
-                return { year, month, day };
-            } catch (e) {
-                for (let i = 0; i < 12; i++) {
-                    const info = UMM_ALQURA_1448_STARTS[i];
-                    const startJd = gregorianToJulian(info.gYear, info.gMonth, info.gDay);
-                    const endJd = startJd + info.length - 1;
-                    if (jd >= startJd && jd <= endJd) {
-                        return { year: 1448, month: info.m, day: Math.round(jd - startJd + 1) };
-                    }
-                }
-                return { year: 1448, month: 1, day: 1 };
+        function hijriToJulian(year, month, day) {
+            year = parseInt(year); month = parseInt(month); day = parseInt(day);
+            const key = year + '-' + month + '-' + day;
+            if (hijriJdCache.has(key)) return hijriJdCache.get(key);
+            let jd = tabularHijriDayNumber(year, month, day) - 0.5;
+            for (let i = 0; i < 12; i++) {
+                const h = julianToHijri(jd);
+                const diff = tabularHijriDayNumber(year, month, day)
+                    - tabularHijriDayNumber(h.year, h.month, h.day);
+                if (diff === 0) break;
+                jd += diff;
             }
+            hijriJdCache.set(key, jd);
+            return jd;
         }
 
         function getHijriMonthLength(year, month) {
-            if (parseInt(year) === 1448 && month >= 1 && month <= 12) {
-                return UMM_ALQURA_1448_STARTS[month - 1].length;
-            }
+            year = parseInt(year); month = parseInt(month);
             const jd1 = hijriToJulian(year, month, 1);
             const jd2 = (month === 12) ? hijriToJulian(year + 1, 1, 1) : hijriToJulian(year, month + 1, 1);
-            return jd2 - jd1;
+            return Math.round(jd2 - jd1);
         }
 
         function isDayWeekend(weekdayIndex) {
@@ -1082,11 +1102,11 @@
             try {
                 const fitrStartJd = hijriToJulian(hYear, parseInt(state.fitrStartMonth), parseInt(state.fitrStartDay));
                 const fitrEndJd = fitrStartJd + (parseInt(state.fitrDays) || 12) - 1;
-                ranges.eids.push({ start: fitrStartJd, end: fitrEndJd });
+                ranges.eids.push({ start: fitrStartJd, end: fitrEndJd, title: 'إجازة عيد الفطر' });
 
                 const adhaStartJd = hijriToJulian(hYear, parseInt(state.adhaStartMonth), parseInt(state.adhaStartDay));
                 const adhaEndJd = adhaStartJd + (parseInt(state.adhaDays) || 12) - 1;
-                ranges.eids.push({ start: adhaStartJd, end: adhaEndJd });
+                ranges.eids.push({ start: adhaStartJd, end: adhaEndJd, title: 'إجازة عيد الأضحى' });
 
                 if (Array.isArray(state.schoolHolidays)) {
                     state.schoolHolidays.forEach(sh => {
@@ -1407,11 +1427,13 @@
                             }
                         }
 
+                        const isToday = (jd === todayJulianDay());
                         bodyHtml += `
-                            <td style="background-color: ${cellBg};" class="border-r border-l border-slate-300 p-0 text-center transition ${daySeasonClass}">
+                            <td style="background-color: ${cellBg};" title="${isToday ? 'اليوم الحالي' : ''}" class="border-r border-l border-slate-300 p-0 text-center transition ${daySeasonClass} ${isToday ? 'today-cell' : ''}">
                                 <div class="flex flex-col items-center justify-center h-full py-0.5">
                                     <span class="font-black ${textColor} text-[11px] sm:text-[12px] leading-tight">${primaryNum}</span>
                                     <span class="font-extrabold ${secondaryColor} text-[9px] sm:text-[10px] leading-tight">${secondaryNum}</span>
+                                    ${isToday ? '<span class="today-dot"></span>' : ''}
                                 </div>
                             </td>
                         `;
@@ -1425,6 +1447,299 @@
 
             tableBody.innerHTML = bodyHtml;
             renderLegend(dirRTL);
+            renderCountdowns();
+            if (viewMode === 'month') renderMonthlyView();
+        }
+
+
+        // ===== مزايا v3.8 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        let viewMode = 'year';
+        let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
+
+        function todayJulianDay() {
+            const now = new Date();
+            return gregorianToJulian(now.getFullYear(), now.getMonth() + 1, now.getDate());
+        }
+
+        function formatBothDates(jd) {
+            const g = julianToGregorian(jd);
+            const h = julianToHijri(jd);
+            const hName = HIJRI_MONTHS_AR[h.month - 1].replace(/\s*\(\d+\)/, '').replace(/ـ+/g, '');
+            return `${h.day} ${hName} ${h.year}هـ • ${g.getDate()} ${GREG_MONTHS_SHORT_AR[g.getMonth()]} ${g.getFullYear()}م`;
+        }
+
+        function nextSalaryInfo() {
+            const today = todayJulianDay();
+            const now = new Date();
+            for (let i = -1; i <= 14; i++) {
+                const base = new Date(now.getFullYear(), now.getMonth() + i, 1);
+                const y = base.getFullYear(), m = base.getMonth();
+                const day = getActualSalaryDayForMonth(y, m);
+                const jd = gregorianToJulian(y, m + 1, day);
+                if (jd >= today) return { jd, daysLeft: Math.round(jd - today) };
+            }
+            return null;
+        }
+
+        function holidayCandidates() {
+            const today = todayJulianDay();
+            const now = new Date();
+            const list = [];
+            // اليوم الوطني ويوم التأسيس مع التجسير
+            for (let y = now.getFullYear() - 1; y <= now.getFullYear() + 2; y++) {
+                [[9, 23, 'اليوم الوطني'], [2, 22, 'يوم التأسيس']].forEach(([m, d, title]) => {
+                    let start = gregorianToJulian(y, m, d), end = start;
+                    if (state.enableBridging) {
+                        const dow = new Date(y, m - 1, d).getDay();
+                        if (dow === 1) start -= 1;
+                        if (dow === 3) end += 1;
+                    }
+                    list.push({ start, end, title: 'إجازة ' + title });
+                });
+            }
+            const hNow = julianToHijri(today).year;
+            for (let hy = hNow - 1; hy <= hNow + 2; hy++) {
+                const r = calculateHolidaysRangesForHijriYear(hy);
+                r.eids.forEach(x => list.push(x));
+                r.schools.forEach(x => list.push({ start: x.start, end: x.end, title: x.title || 'إجازة دراسية' }));
+            }
+            return list.filter(x => x.end >= today).sort((a, b) => a.start - b.start);
+        }
+
+        function renderCountdowns() {
+            const bar = document.getElementById('countdownBar');
+            if (!bar) return;
+            const salary = nextSalaryInfo();
+            const holiday = holidayCandidates()[0];
+            const today = todayJulianDay();
+            const daysText = (n) => n === 0 ? 'اليوم' : (n === 1 ? 'غداً' : `بعد ${n} يوم`);
+            let html = `<span class="bg-slate-900 text-white px-3 py-1.5 rounded-lg">📆 اليوم: ${formatBothDates(today)}</span>`;
+            if (salary) html += `<span class="bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1.5 rounded-lg">💰 الراتب القادم: ${daysText(salary.daysLeft)} • ${formatBothDates(salary.jd)}</span>`;
+            if (holiday) {
+                const left = Math.max(0, Math.round(holiday.start - today));
+                const ongoing = holiday.start <= today && holiday.end >= today;
+                html += `<span class="bg-amber-100 text-amber-950 border border-amber-300 px-3 py-1.5 rounded-lg">🏖️ ${escapeHtml(holiday.title)}: ${ongoing ? 'جارية الآن' : daysText(left)} • ${formatBothDates(holiday.start)}</span>`;
+            }
+            bar.innerHTML = html;
+        }
+
+        function displayedGregorianMonths() {
+            const targetYear = parseInt(state.year);
+            const months = [];
+            if (state.primaryMode === 'hijri') {
+                const start = julianToGregorian(hijriToJulian(targetYear, 1, 1));
+                const end = julianToGregorian(hijriToJulian(targetYear + 1, 1, 1) - 1);
+                let cur = new Date(start.getFullYear(), start.getMonth(), 1);
+                while (cur <= end) { months.push({ y: cur.getFullYear(), m: cur.getMonth() }); cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); }
+            } else {
+                for (let m = 0; m < 12; m++) months.push({ y: targetYear, m });
+            }
+            return months;
+        }
+
+        function icsDate(jd) {
+            const g = julianToGregorian(jd);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${g.getFullYear()}${pad(g.getMonth() + 1)}${pad(g.getDate())}`;
+        }
+
+        function exportIcs() {
+            const events = [];
+            displayedGregorianMonths().forEach(({ y, m }) => {
+                const day = getActualSalaryDayForMonth(y, m);
+                const jd = gregorianToJulian(y, m + 1, day);
+                events.push({ start: jd, end: jd, title: 'يوم صرف الراتب' });
+            });
+            const targetYear = parseInt(state.year);
+            const hYears = state.primaryMode === 'hijri'
+                ? [targetYear]
+                : [julianToHijri(gregorianToJulian(targetYear, 1, 1)).year, julianToHijri(gregorianToJulian(targetYear, 12, 31)).year];
+            const seen = new Set();
+            [...new Set(hYears)].forEach(hy => {
+                const r = calculateHolidaysRangesForHijriYear(hy);
+                r.eids.concat(r.schools).forEach(x => {
+                    const key = x.start + '-' + x.end + '-' + (x.title || '');
+                    if (!seen.has(key)) { seen.add(key); events.push({ start: x.start, end: x.end, title: x.title || 'إجازة' }); }
+                });
+            });
+            const gYears = [...new Set(displayedGregorianMonths().map(x => x.y))];
+            gYears.forEach(y => {
+                [[9, 23, 'إجازة اليوم الوطني'], [2, 22, 'إجازة يوم التأسيس']].forEach(([m, d, title]) => {
+                    let start = gregorianToJulian(y, m, d), end = start;
+                    if (state.enableBridging) {
+                        const dow = new Date(y, m - 1, d).getDay();
+                        if (dow === 1) start -= 1;
+                        if (dow === 3) end += 1;
+                    }
+                    events.push({ start, end, title });
+                });
+            });
+            const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+            const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8//AR\r\nCALSCALE:GREGORIAN\r\n';
+            events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
+                ics += 'BEGIN:VEVENT\r\n'
+                    + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
+                    + `DTSTAMP:${stamp}\r\n`
+                    + `DTSTART;VALUE=DATE:${icsDate(ev.start)}\r\n`
+                    + `DTEND;VALUE=DATE:${icsDate(ev.end + 1)}\r\n`
+                    + `SUMMARY:${esc(ev.title)}\r\n`
+                    + 'END:VEVENT\r\n';
+            });
+            ics += 'END:VCALENDAR\r\n';
+            const blob = new Blob(['\ufeff' + ics], { type: 'text/calendar;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `saudi-calendar-${state.year}.ics`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        }
+
+        function loadScriptOnce(src) {
+            return new Promise((resolve, reject) => {
+                if (document.querySelector(`script[src="${src}"]`)) return resolve();
+                const el = document.createElement('script');
+                el.src = src;
+                el.onload = resolve;
+                el.onerror = reject;
+                document.head.appendChild(el);
+            });
+        }
+
+        async function sharePdf() {
+            const btn = document.getElementById('btnSharePdf');
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ جارٍ توليد PDF...';
+            try {
+                await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+                await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+                const area = document.getElementById('printArea');
+                const canvas = await html2canvas(area, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+                const img = canvas.toDataURL('image/jpeg', 0.92);
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+                const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+                const ratio = Math.min(pw / canvas.width, ph / canvas.height);
+                const w = canvas.width * ratio, h = canvas.height * ratio;
+                pdf.addImage(img, 'JPEG', (pw - w) / 2, (ph - h) / 2, w, h);
+                const blob = pdf.output('blob');
+                const file = new File([blob], `saudi-calendar-${state.year}.pdf`, { type: 'application/pdf' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: 'التقويم السنوي', text: `تقويم عام ${state.year}` });
+                } else {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = file.name;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+                }
+            } catch (e) {
+                if (e && e.name !== 'AbortError') alert('تعذر توليد PDF، جرّب زر الطباعة / PDF بدلاً منه.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            }
+        }
+
+        function currentViewMonth() {
+            if (viewMonth) return viewMonth;
+            const now = new Date();
+            if (state.primaryMode === 'hijri') {
+                const h = julianToHijri(todayJulianDay());
+                viewMonth = { year: h.year, month: h.month };
+            } else {
+                viewMonth = { year: now.getFullYear(), month: now.getMonth() + 1 };
+            }
+            return viewMonth;
+        }
+
+        function shiftViewMonth(delta) {
+            const vm = currentViewMonth();
+            let { year, month } = vm;
+            month += delta;
+            if (month < 1) { month = 12; year -= 1; }
+            if (month > 12) { month = 1; year += 1; }
+            viewMonth = { year, month };
+            renderMonthlyView();
+        }
+
+        function renderMonthlyView() {
+            const box = document.getElementById('monthlyView');
+            if (!box) return;
+            const isHijri = state.primaryMode === 'hijri';
+            const vm = currentViewMonth();
+            const length = isHijri ? getHijriMonthLength(vm.year, vm.month) : new Date(vm.year, vm.month, 0).getDate();
+            const startJd = isHijri ? hijriToJulian(vm.year, vm.month, 1) : gregorianToJulian(vm.year, vm.month, 1);
+            const startDow = julianToGregorian(startJd).getDay();
+            const title = isHijri
+                ? `${HIJRI_MONTHS_AR[vm.month - 1].replace(/ـ+/g, '')} ${vm.year}هـ`
+                : `${GREG_MONTHS_AR[vm.month - 1]} ${vm.year}م`;
+            const hYears = [...new Set([julianToHijri(startJd).year, julianToHijri(startJd + length - 1).year])];
+            let eidRanges = [], schoolRanges = [];
+            hYears.forEach(hy => {
+                const r = calculateHolidaysRangesForHijriYear(hy);
+                eidRanges = eidRanges.concat(r.eids);
+                schoolRanges = schoolRanges.concat(r.schools);
+            });
+            let cells = '';
+            WEEKDAYS_AR.forEach((w, i) => {
+                cells += `<div class="text-center text-[11px] font-black py-1 ${isDayWeekend(i) ? 'text-amber-800' : 'text-slate-600'}">${w}</div>`;
+            });
+            for (let i = 0; i < startDow; i++) cells += '<div></div>';
+            for (let d = 1; d <= length; d++) {
+                const jd = startJd + d - 1;
+                const g = julianToGregorian(jd);
+                const h = julianToHijri(jd);
+                const secondary = isHijri ? `${g.getDate()} ${GREG_MONTHS_SHORT_AR[g.getMonth()]}` : `${h.day} ${HIJRI_MONTHS_AR[h.month - 1].replace(/\s*\(\d+\)/, '').replace(/ـ+/g, '')}`;
+                const isWk = isDayWeekend(g.getDay());
+                const isSalary = g.getDate() === getActualSalaryDayForMonth(g.getFullYear(), g.getMonth());
+                const isNational = checkSaudiNationalBridgingHoliday(g);
+                const isEid = eidRanges.some(r => jd >= r.start && jd <= r.end);
+                const isSchool = schoolRanges.some(r => jd >= r.start && jd <= r.end);
+                let bg = isWk ? state.colors.weekend : '#ffffff';
+                if (!isWk && isSalary) bg = state.colors.salary;
+                else if (!isWk && isNational) bg = state.colors.national;
+                else if (!isWk && isEid) bg = state.colors.eid;
+                else if (!isWk && isSchool) bg = state.colors.school;
+                const dark = (!isWk && (isSalary || isNational));
+                cells += `<div class="m-cell rounded-lg border border-slate-300 flex flex-col items-center justify-center ${jd === todayJulianDay() ? 'today-cell' : ''}" style="background-color:${escapeHtml(bg)}">
+                    <span class="font-black text-base ${dark ? 'text-white' : 'text-slate-950'}">${d}</span>
+                    <span class="text-[10px] font-bold ${dark ? 'text-white' : 'text-slate-600'}">${secondary}</span>
+                    ${jd === todayJulianDay() ? '<span class="today-dot"></span>' : ''}
+                </div>`;
+            }
+            box.innerHTML = `
+                <div class="bg-white rounded-xl shadow border border-slate-300 p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <button type="button" id="btnMonthPrev" class="px-3 py-1 bg-slate-800 text-white rounded-lg font-bold text-sm">◀ السابق</button>
+                        <h2 class="font-black text-base sm:text-lg">${escapeHtml(title)}</h2>
+                        <button type="button" id="btnMonthNext" class="px-3 py-1 bg-slate-800 text-white rounded-lg font-bold text-sm">التالي ▶</button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1">${cells}</div>
+                </div>`;
+            document.getElementById('btnMonthPrev').addEventListener('click', () => shiftViewMonth(-1));
+            document.getElementById('btnMonthNext').addEventListener('click', () => shiftViewMonth(1));
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const yearly = document.getElementById('yearlyMain');
+            const monthly = document.getElementById('monthlyView');
+            const btnY = document.getElementById('btnViewYear');
+            const btnM = document.getElementById('btnViewMonth');
+            if (mode === 'month') {
+                yearly.style.display = 'none';
+                monthly.classList.remove('hidden');
+                btnM.className = 'px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white';
+                btnY.className = 'px-2.5 py-1 rounded font-bold transition text-xs text-slate-300 hover:text-white';
+                renderMonthlyView();
+            } else {
+                yearly.style.display = '';
+                monthly.classList.add('hidden');
+                btnY.className = 'px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white';
+                btnM.className = 'px-2.5 py-1 rounded font-bold transition text-xs text-slate-300 hover:text-white';
+            }
         }
 
         function renderLegend(dirRTL) {
@@ -1432,6 +1747,10 @@
             const l = (ar, en) => dirRTL ? ar : en;
 
             legendBar.innerHTML = `
+                <div class="flex items-center gap-1">
+                    <span class="w-3.5 h-3.5 border-2 border-red-600 rounded-sm bg-white"></span>
+                    <span>${l('اليوم الحالي', 'Today')}</span>
+                </div>
                 <div class="flex items-center gap-1">
                     <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${escapeHtml(state.colors.weekend)};"></span>
                     <span>${l('عطلة نهاية الأسبوع (ثابت)', 'Weekend (Fixed)')}</span>
@@ -2014,6 +2333,7 @@
             const btnG = document.getElementById('btnModeGreg');
             btnH.addEventListener('click', () => {
                 state.primaryMode = 'hijri';
+                viewMonth = null;
                 if (state.year > 1800) state.year = 1448;
                 document.getElementById('inputYear').value = state.year;
                 btnH.className = 'px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white';
@@ -2023,6 +2343,7 @@
 
             btnG.addEventListener('click', () => {
                 state.primaryMode = 'greg';
+                viewMonth = null;
                 if (state.year < 1800) state.year = 2026;
                 document.getElementById('inputYear').value = state.year;
                 btnG.className = 'px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white';
@@ -2039,6 +2360,30 @@
 
             document.getElementById('btnPrint').addEventListener('click', () => {
                 window.print();
+            });
+
+            document.getElementById('btnExportIcs').addEventListener('click', exportIcs);
+            document.getElementById('btnSharePdf').addEventListener('click', sharePdf);
+            document.getElementById('btnViewYear').addEventListener('click', () => setViewMode('year'));
+            document.getElementById('btnViewMonth').addEventListener('click', () => setViewMode('month'));
+            if (window.innerWidth < 768) setViewMode('month');
+
+            // PWA: تسجيل Service Worker وزر التثبيت
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            }
+            let deferredInstallPrompt = null;
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                document.getElementById('btnInstallApp').classList.remove('hidden');
+            });
+            document.getElementById('btnInstallApp').addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                document.getElementById('btnInstallApp').classList.add('hidden');
             });
 
             document.getElementById('btnExportBackup').addEventListener('click', () => {
