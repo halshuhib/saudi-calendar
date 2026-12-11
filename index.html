@@ -318,7 +318,7 @@
                         <button type="button" id="btnForgotPass" class="text-[11px] text-sky-600 hover:underline">نسيت كلمة المرور؟</button>
                     </div>
                     <div class="relative flex items-center">
-                        <input id="inputLoginPass" type="password" placeholder="••••••••" class="w-full p-2 pl-10 border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-sky-500 outline-none" dir="ltr">
+                        <input id="inputLoginPass" type="password" placeholder="كلمة المرور" class="w-full p-2 pl-10 border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-sky-500 outline-none" dir="ltr">
                         <button type="button" id="btnToggleLoginPass" class="absolute left-2.5 text-slate-500 hover:text-slate-800 p-1 text-sm font-bold focus:outline-none" title="كشف / إخفاء كلمة المرور">
                             👁️
                         </button>
@@ -340,7 +340,7 @@
 
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">رقم الجوال (إلزامي):</label>
-                    <input id="inputRegPhone" type="tel" placeholder="0500686807" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold outline-none" dir="ltr">
+                    <input id="inputRegPhone" type="tel" placeholder="05xxxxxxxx" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold outline-none" dir="ltr">
                 </div>
 
                 <div>
@@ -369,7 +369,7 @@
                 <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
                     <div class="font-extrabold text-slate-900 text-sm" id="lblLoggedName">حسين يوسف الشهيب</div>
                     <div class="text-slate-600 text-xs" id="lblLoggedEmail">halshuhiyb@gmail.com</div>
-                    <div class="text-slate-600 text-xs" id="lblLoggedPhone">جوال: 0500686807</div>
+                    <div class="text-slate-600 text-xs" id="lblLoggedPhone">جوال: غير مسجل</div>
                     <div class="mt-2 text-[11px] text-emerald-700 font-bold" id="lblLoggedStatus">✓ الحساب موثق ومتصل بالسحابة</div>
                 </div>
 
@@ -388,7 +388,7 @@
                     <span class="text-xl">👑</span>
                     <div>
                         <h3 class="font-black text-sm sm:text-base text-amber-400">لوحة تحكم مدير النظام - قاعدة المشتركين السحابية</h3>
-                        <p class="text-[11px] text-slate-300">المدير: حسين يوسف الشهيب (0500686807) | متصل بـ Firestore</p>
+                        <p class="text-[11px] text-slate-300">المدير: حسين يوسف الشهيب | متصل بـ Firestore</p>
                     </div>
                 </div>
                 <button type="button" id="btnCloseAdmin" class="text-slate-300 hover:text-red-400 text-xl font-bold">✕</button>
@@ -483,12 +483,12 @@
 
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">رقم الجوال:</label>
-                    <input id="formUserPhone" type="tel" placeholder="0500686807" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold outline-none" dir="ltr">
+                    <input id="formUserPhone" type="tel" placeholder="05xxxxxxxx" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-bold outline-none" dir="ltr">
                 </div>
 
                 <div>
                     <label class="block font-bold text-slate-700 mb-1" id="lblFormUserPass">كلمة المرور:</label>
-                    <input id="formUserPass" type="text" placeholder="أدخل كلمة المرور" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-semibold outline-none" dir="ltr">
+                    <input id="formUserPass" type="password" placeholder="للمستخدم الجديد فقط، ولا تُحفظ في قاعدة البيانات" class="w-full p-2 border border-slate-300 rounded-lg text-xs font-semibold outline-none" dir="ltr">
                 </div>
 
                 <div>
@@ -701,13 +701,116 @@
         };
 
         let db = null;
+        let auth = null;
         try {
             if (!firebase.apps.length) {
                 firebase.initializeApp(firebaseConfig);
             }
             db = firebase.firestore();
+            auth = firebase.auth();
         } catch (err) {
             console.error("Firebase init error:", err);
+        }
+
+        // بريد مدير النظام الوحيد؛ تُمنح صلاحية الإدارة بناءً على بريد حساب
+        // Firebase Authentication الموثّق فقط، لا بناءً على حقل في قاعدة البيانات.
+        const ADMIN_EMAIL = 'halshuhiyb@gmail.com';
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function isAdminEmail(email) {
+            return String(email || '').trim().toLowerCase() === ADMIN_EMAIL;
+        }
+
+        function isCurrentAdmin() {
+            return !!(auth && auth.currentUser && isAdminEmail(auth.currentUser.email));
+        }
+
+        // ملف المشترك الآمن: حقول الملف فقط، ولا يتضمن كلمة مرور أبداً.
+        function sanitizeSubscriberProfile(data, id) {
+            const d = data || {};
+            const email = String(d.email || '').trim();
+            return {
+                id: String(id || d.id || ''),
+                name: String(d.name || ''),
+                email: email,
+                phone: String(d.phone || ''),
+                role: isAdminEmail(email) ? 'مدير النظام' : 'مشترك',
+                status: d.status === 'disabled' ? 'disabled' : 'active',
+                createdAt: String(d.createdAt || ''),
+                isVerified: d.isVerified === true
+            };
+        }
+
+        function profileForFirestore(user) {
+            const p = sanitizeSubscriberProfile(user, user && user.id);
+            delete p.id;
+            return p;
+        }
+
+        function authErrorMessage(err) {
+            const code = err && err.code ? err.code : '';
+            const messages = {
+                'auth/invalid-email': 'البريد الإلكتروني غير صحيح.',
+                'auth/user-disabled': 'هذا الحساب معطّل من قبل مدير النظام.',
+                'auth/user-not-found': 'لا يوجد حساب بهذا البريد الإلكتروني.',
+                'auth/wrong-password': 'كلمة المرور غير صحيحة.',
+                'auth/invalid-credential': 'بيانات تسجيل الدخول غير صحيحة.',
+                'auth/email-already-in-use': 'البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.',
+                'auth/weak-password': 'كلمة المرور ضعيفة؛ استخدم 6 خانات على الأقل.',
+                'auth/too-many-requests': 'محاولات كثيرة؛ انتظر قليلاً ثم حاول مجدداً.',
+                'auth/network-request-failed': 'تعذر الاتصال بالشبكة؛ تحقق من الإنترنت وحاول مجدداً.'
+            };
+            return messages[code] || 'حدث خطأ أثناء المصادقة؛ حاول مجدداً.';
+        }
+
+        // بناء currentUser من مستخدم Firebase Authentication وملفه في subscribers/{uid}.
+        // إن لم يوجد ملف (كأول دخول للمدير بعد إنشاء حسابه) يُنشأ ملف آمن دون كلمة مرور.
+        async function buildCurrentUser(authUser, fallbackProfile) {
+            const fallback = fallbackProfile || {};
+            let profile = null;
+            if (db) {
+                const ref = db.collection('subscribers').doc(authUser.uid);
+                const snap = await ref.get();
+                if (snap.exists) {
+                    profile = sanitizeSubscriberProfile(snap.data(), authUser.uid);
+                    // ترحيل صامت: إن كان المستند القديم يحمل حقولاً زائدة،
+                    // يُعاد كتابته بحقول الملف الآمنة فقط عند دخول صاحبه أو المدير.
+                    const raw = snap.data() || {};
+                    if (Object.keys(raw).some(k => !(k in profileForFirestore(profile)))) {
+                        await ref.set(profileForFirestore(profile));
+                    }
+                } else {
+                    profile = sanitizeSubscriberProfile({
+                        name: fallback.name || authUser.displayName || (isAdminEmail(authUser.email) ? 'حسين يوسف الشهيب' : ''),
+                        email: authUser.email,
+                        phone: fallback.phone || '',
+                        status: 'active',
+                        createdAt: new Date().toISOString().split('T')[0],
+                        isVerified: authUser.emailVerified === true
+                    }, authUser.uid);
+                    await ref.set(profileForFirestore(profile));
+                }
+            } else {
+                profile = sanitizeSubscriberProfile({
+                    name: fallback.name || authUser.displayName || '',
+                    email: authUser.email,
+                    phone: fallback.phone || '',
+                    status: 'active',
+                    createdAt: '',
+                    isVerified: authUser.emailVerified === true
+                }, authUser.uid);
+            }
+            profile.uid = authUser.uid;
+            profile.isAdmin = isAdminEmail(authUser.email);
+            return profile;
         }
 
         // محرك تقويم أم القرى الرسمي المعتمد في المملكة عبر Intl
@@ -771,19 +874,7 @@
         let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
         let currentUser = null;
 
-        let subscribersList = [
-            {
-                id: 'admin_1',
-                name: 'حسين يوسف الشهيب',
-                email: 'halshuhiyb@gmail.com',
-                phone: '0500686807',
-                password: '••••••••',
-                role: 'مدير النظام',
-                status: 'active',
-                createdAt: '2026-05-01',
-                isVerified: true
-            }
-        ];
+        let subscribersList = [];
 
         const HIJRI_MONTHS_AR = [
             'محــــــــــــــــــرم (1)', 'صفـــــــــــــــــر (2)', 'ربيــــــــــع الأول (3)',
@@ -958,7 +1049,7 @@
         }
 
         function getUserStorageId() {
-            return currentUser ? currentUser.email.replace(/[@.]/g, '_') : 'global_default';
+            return currentUser ? (currentUser.uid || currentUser.id || 'global_default') : 'global_default';
         }
 
         function getYearStorageKey(yearNum) {
@@ -968,7 +1059,7 @@
         function getUserHeaderConfig() {
             try {
                 const uId = getUserStorageId();
-                if (currentUser && !currentUser.isAdmin) {
+                if (currentUser && !isCurrentAdmin()) {
                     const userCustomHeader = localStorage.getItem(`cal_header_user_${uId}`);
                     if (userCustomHeader) return JSON.parse(userCustomHeader);
                 }
@@ -1008,45 +1099,44 @@
             return ranges;
         }
 
+        let cloudUnsubscribers = [];
         function setupCloudSyncListeners(yearNum) {
             if (!db) return;
-            const uId = getUserStorageId();
-            const isAdmin = currentUser && (currentUser.email.toLowerCase() === 'halshuhiyb@gmail.com' || currentUser.isAdmin);
+            cloudUnsubscribers.forEach(unsub => { try { unsub(); } catch(e) {} });
+            cloudUnsubscribers = [];
+            const isAdmin = isCurrentAdmin();
 
-            db.collection("system_settings").doc("master_header").onSnapshot((doc) => {
+            cloudUnsubscribers.push(db.collection("system_settings").doc("master_header").onSnapshot((doc) => {
                 if (doc.exists) {
                     const data = doc.data();
                     localStorage.setItem('cal_system_master_header', JSON.stringify(data));
-                    if (!currentUser || currentUser.isAdmin) {
+                    if (!currentUser || isCurrentAdmin()) {
                         state.headerNames = data.headerNames || SYSTEM_DEFAULT_HEADER.headerNames;
                         state.headerOrg = data.headerOrg || SYSTEM_DEFAULT_HEADER.headerOrg;
                         state.logoData = data.logoData || '';
                         renderCalendar();
                     }
                 }
-            }, (err) => console.log("Header sync notice:", err));
+            }, (err) => console.log("Header sync notice:", err)));
 
-            db.collection("system_settings").doc("year_" + yearNum).onSnapshot((doc) => {
+            cloudUnsubscribers.push(db.collection("system_settings").doc("year_" + yearNum).onSnapshot((doc) => {
                 if (doc.exists) {
                     const cloudYearData = doc.data();
                     localStorage.setItem(`cal_system_master_yr_${yearNum}`, JSON.stringify(cloudYearData));
-                    if (!currentUser || currentUser.isAdmin) {
+                    if (!currentUser || isCurrentAdmin()) {
                         loadYearState(yearNum);
                         renderCalendar();
                     }
                 }
-            }, (err) => console.log("Year sync notice:", err));
+            }, (err) => console.log("Year sync notice:", err)));
 
             if (isAdmin) {
-                db.collection("subscribers").onSnapshot((querySnapshot) => {
+                cloudUnsubscribers.push(db.collection("subscribers").onSnapshot((querySnapshot) => {
                     const list = [];
-                    querySnapshot.forEach((d) => list.push(d.data()));
-                    if (list.length > 0) {
-                        subscribersList = list;
-                        localStorage.setItem('cal_subscribers_data', JSON.stringify(subscribersList));
-                        updateAdminDashboard();
-                    }
-                }, (err) => console.log("Subscribers sync notice:", err));
+                    querySnapshot.forEach((d) => list.push(sanitizeSubscriberProfile(d.data(), d.id)));
+                    subscribersList = list;
+                    updateAdminDashboard();
+                }, (err) => console.log("Subscribers sync notice:", err)));
             }
         }
 
@@ -1057,7 +1147,7 @@
                 const masterYearData = localStorage.getItem(`cal_system_master_yr_${yearNum}`);
                 const headerData = getUserHeaderConfig();
 
-                if (currentUser && !currentUser.isAdmin && userYearData) {
+                if (currentUser && !isCurrentAdmin() && userYearData) {
                     state = Object.assign({}, DEFAULT_STATE, JSON.parse(userYearData), headerData);
                 } else if (masterYearData) {
                     state = Object.assign({}, DEFAULT_STATE, JSON.parse(masterYearData), headerData);
@@ -1074,7 +1164,7 @@
 
         function saveYearStateLocally() {
             try {
-                const isAdmin = currentUser && (currentUser.email.toLowerCase() === 'halshuhiyb@gmail.com' || currentUser.isAdmin);
+                const isAdmin = isCurrentAdmin();
                 const userKey = getUserStorageId();
                 
                 localStorage.setItem(`cal_config_u_${userKey}_yr_${state.year}`, JSON.stringify(state));
@@ -1104,7 +1194,6 @@
                     }
                 }
 
-                localStorage.setItem('cal_subscribers_data', JSON.stringify(subscribersList));
             } catch(e) {
                 console.error("Save error:", e);
             }
@@ -1203,7 +1292,7 @@
                 const dow = colWeekdays[i];
                 const wName = dirRTL ? WEEKDAYS_AR[dow] : WEEKDAYS_EN[dow];
                 const isWk = isDayWeekend(dow);
-                const bgTh = isWk ? `style="background-color: ${state.colors.weekend};"` : `class="bg-white"`;
+                const bgTh = isWk ? `style="background-color: ${escapeHtml(state.colors.weekend)};"` : `class="bg-white"`;
                 const textCol = isWk ? `text-amber-950 font-black` : `text-slate-800 font-bold`;
 
                 headHtml += `
@@ -1295,24 +1384,24 @@
                         if (eidJdRanges.some(r => jd >= r.start && jd <= r.end)) isEidHoliday = true;
                         if (schoolJdRanges.some(r => jd >= r.start && jd <= r.end)) isSchoolHoliday = true;
 
-                        let cellBg = isWk ? state.colors.weekend : '#ffffff';
+                        let cellBg = isWk ? escapeHtml(state.colors.weekend) : '#ffffff';
                         let textColor = 'text-slate-950 font-black';
 
                         if (!isWk) {
                             if (isSalaryDay) {
-                                cellBg = state.colors.salary;
+                                cellBg = escapeHtml(state.colors.salary);
                                 textColor = 'text-white font-black';
                                 secondaryColor = 'text-white';
                             } else if (isNationalHoliday) {
-                                cellBg = state.colors.national;
+                                cellBg = escapeHtml(state.colors.national);
                                 textColor = 'text-white font-black';
                                 secondaryColor = 'text-emerald-100 font-extrabold';
                             } else if (isEidHoliday) {
-                                cellBg = state.colors.eid;
+                                cellBg = escapeHtml(state.colors.eid);
                                 textColor = 'text-slate-950 font-black';
                                 secondaryColor = 'text-slate-800 font-extrabold';
                             } else if (isSchoolHoliday) {
-                                cellBg = state.colors.school;
+                                cellBg = escapeHtml(state.colors.school);
                                 textColor = 'text-amber-950 font-black';
                                 secondaryColor = 'text-amber-900 font-black';
                             }
@@ -1327,7 +1416,7 @@
                             </td>
                         `;
                     } else {
-                        const bgEmpty = isWk ? `style="background-color: ${state.colors.weekend}; opacity: 0.5;"` : `class="bg-slate-50/70"`;
+                        const bgEmpty = isWk ? `style="background-color: ${escapeHtml(state.colors.weekend)}; opacity: 0.5;"` : `class="bg-slate-50/70"`;
                         bodyHtml += `<td ${bgEmpty} class="border-r border-l border-slate-200 p-0"></td>`;
                     }
                 }
@@ -1344,50 +1433,45 @@
 
             legendBar.innerHTML = `
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${state.colors.weekend};"></span>
+                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${escapeHtml(state.colors.weekend)};"></span>
                     <span>${l('عطلة نهاية الأسبوع (ثابت)', 'Weekend (Fixed)')}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${state.colors.national};"></span>
+                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${escapeHtml(state.colors.national)};"></span>
                     <span>${l('اليوم الوطني والتأسيس', 'National Day')}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${state.colors.salary};"></span>
+                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${escapeHtml(state.colors.salary)};"></span>
                     <span>${l('الرواتب (يوم الاستلام فقط)', 'Salary')}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${state.colors.eid};"></span>
+                    <span class="w-3.5 h-3.5 border border-slate-700 rounded-sm" style="background-color: ${escapeHtml(state.colors.eid)};"></span>
                     <span>${l('إجازات الأعياد', 'Eid')}</span>
                 </div>
                 <div class="flex items-center gap-1 bg-amber-100/90 px-1 py-0.5 rounded border border-amber-300">
-                    <span class="w-3.5 h-3.5 border border-amber-700 rounded-sm" style="background-color: ${state.colors.school};"></span>
+                    <span class="w-3.5 h-3.5 border border-amber-700 rounded-sm" style="background-color: ${escapeHtml(state.colors.school)};"></span>
                     <span class="text-amber-950 font-black">${l('إجازات الطلاب والعطل الدراسية', 'School Holidays')}</span>
                 </div>
                 <div class="flex items-center gap-1 border-r pr-2 border-slate-300">
-                    <span class="w-3.5 h-1 rounded" style="background-color: ${state.colors.summer};"></span>
+                    <span class="w-3.5 h-1 rounded" style="background-color: ${escapeHtml(state.colors.summer)};"></span>
                     <span>${l('الصيف', 'Summer')}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-1 rounded" style="background-color: ${state.colors.autumn};"></span>
+                    <span class="w-3.5 h-1 rounded" style="background-color: ${escapeHtml(state.colors.autumn)};"></span>
                     <span>${l('الخريف', 'Autumn')}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-1 rounded" style="background-color: ${state.colors.winter};"></span>
+                    <span class="w-3.5 h-1 rounded" style="background-color: ${escapeHtml(state.colors.winter)};"></span>
                     <span>${l('الشتاء', 'Winter')}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                    <span class="w-3.5 h-1 rounded" style="background-color: ${state.colors.spring};"></span>
+                    <span class="w-3.5 h-1 rounded" style="background-color: ${escapeHtml(state.colors.spring)};"></span>
                     <span>${l('الربيع', 'Spring')}</span>
                 </div>
             `;
         }
 
         function updateAdminDashboard() {
-            try {
-                const savedUsers = localStorage.getItem('cal_subscribers_data');
-                if (savedUsers) subscribersList = JSON.parse(savedUsers);
-            } catch(e) {}
-
             const total = subscribersList.length;
             const activeCount = subscribersList.filter(u => u.status !== 'disabled').length;
             const disabledCount = subscribersList.filter(u => u.status === 'disabled').length;
@@ -1408,7 +1492,7 @@
 
             const list = subscribersList.filter(u => {
                 if (!filterTxt) return true;
-                const txt = (u.name + ' ' + u.email + ' ' + u.phone).toLowerCase();
+                const txt = ((u.name || '') + ' ' + (u.email || '') + ' ' + (u.phone || '')).toLowerCase();
                 return txt.includes(filterTxt.toLowerCase());
             });
 
@@ -1421,7 +1505,7 @@
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50 transition border-b';
                 
-                const isAdmin = (u.email.toLowerCase() === 'halshuhiyb@gmail.com' || u.role === 'مدير النظام');
+                const isAdmin = isAdminEmail(u.email);
                 const isActive = (u.status !== 'disabled');
 
                 let statusBadge = isActive 
@@ -1433,19 +1517,19 @@
                     actionsHtml = `
                         <div class="flex items-center justify-center gap-1">
                             <span class="text-amber-600 font-extrabold text-[11px] px-2 py-0.5 bg-amber-50 rounded border border-amber-200">👑 مدير النظام (محمي)</span>
-                            <button type="button" class="btn-edit-user px-2 py-1 bg-slate-200 hover:bg-slate-300 rounded text-slate-800 font-bold text-[11px]" data-id="${u.id}">تعديل</button>
+                            <button type="button" class="btn-edit-user px-2 py-1 bg-slate-200 hover:bg-slate-300 rounded text-slate-800 font-bold text-[11px]" data-id="${escapeHtml(u.id)}">تعديل</button>
                         </div>
                     `;
                 } else {
                     actionsHtml = `
                         <div class="flex items-center justify-center gap-1.5">
-                            <button type="button" class="btn-edit-user px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded font-bold text-[11px] transition" data-id="${u.id}" title="تعديل بيانات المستخدم">
+                            <button type="button" class="btn-edit-user px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded font-bold text-[11px] transition" data-id="${escapeHtml(u.id)}" title="تعديل بيانات المستخدم">
                                 ✏️ تعديل
                             </button>
-                            <button type="button" class="btn-toggle-status px-2 py-1 ${isActive ? 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'} border rounded font-bold text-[11px] transition" data-id="${u.id}" title="${isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}">
+                            <button type="button" class="btn-toggle-status px-2 py-1 ${isActive ? 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'} border rounded font-bold text-[11px] transition" data-id="${escapeHtml(u.id)}" title="${isActive ? 'تعطيل الحساب' : 'تفعيل الحساب'}">
                                 ${isActive ? '⛔ تعطيل' : '✅ تفعيل'}
                             </button>
-                            <button type="button" class="btn-delete-user px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded font-bold text-[11px] transition" data-id="${u.id}" title="حذف المستخدم نهائياً">
+                            <button type="button" class="btn-delete-user px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded font-bold text-[11px] transition" data-id="${escapeHtml(u.id)}" title="حذف المستخدم نهائياً">
                                 🗑️ حذف
                             </button>
                         </div>
@@ -1454,9 +1538,9 @@
 
                 tr.innerHTML = `
                     <td class="p-2 font-bold">${i + 1}</td>
-                    <td class="p-2 font-bold text-slate-900">${u.name}</td>
-                    <td class="p-2 text-slate-600" dir="ltr">${u.email}</td>
-                    <td class="p-2 font-mono text-indigo-700 font-bold" dir="ltr">${u.phone || 'غير مسجل'}</td>
+                    <td class="p-2 font-bold text-slate-900">${escapeHtml(u.name)}</td>
+                    <td class="p-2 text-slate-600" dir="ltr">${escapeHtml(u.email)}</td>
+                    <td class="p-2 font-mono text-indigo-700 font-bold" dir="ltr">${escapeHtml(u.phone || 'غير مسجل')}</td>
                     <td class="p-2">${statusBadge}</td>
                     <td class="p-2 text-center">${actionsHtml}</td>
                 `;
@@ -1482,6 +1566,8 @@
             document.getElementById('formUserEmail').value = '';
             document.getElementById('formUserPhone').value = '';
             document.getElementById('formUserPass').value = '';
+            document.getElementById('formUserPass').disabled = false;
+            document.getElementById('formUserEmail').readOnly = false;
             document.getElementById('formUserStatus').value = 'active';
             document.getElementById('userFormModalTitle').innerHTML = '<span>➕ إضافة مستخدم جديد</span>';
             document.getElementById('userFormFeedback').className = 'hidden';
@@ -1496,9 +1582,11 @@
             document.getElementById('formUserName').value = user.name || '';
             document.getElementById('formUserEmail').value = user.email || '';
             document.getElementById('formUserPhone').value = user.phone || '';
-            document.getElementById('formUserPass').value = user.password || '';
+            document.getElementById('formUserPass').value = '';
+            document.getElementById('formUserPass').disabled = true;
+            document.getElementById('formUserEmail').readOnly = true;
             document.getElementById('formUserStatus').value = user.status || 'active';
-            document.getElementById('userFormModalTitle').innerHTML = `<span>✏️ تعديل بيانات: ${user.name}</span>`;
+            document.getElementById('userFormModalTitle').innerHTML = `<span>✏️ تعديل بيانات: ${escapeHtml(user.name)}</span>`;
             document.getElementById('userFormFeedback').className = 'hidden';
             document.getElementById('modalUserForm').classList.remove('hidden');
         }
@@ -1508,9 +1596,9 @@
             if (!user) return;
             user.status = (user.status === 'disabled') ? 'active' : 'disabled';
             if (db) {
-                db.collection("subscribers").doc(user.id).set(user, { merge: true });
+                db.collection("subscribers").doc(user.id).set(profileForFirestore(user));
             }
-            saveYearStateLocally();
+            updateAdminDashboard();
             updateAdminDashboard();
         }
 
@@ -1520,9 +1608,10 @@
             if (confirm(`هل أنت متأكد من حذف حساب المشترك: "${user.name}" نهائياً من النظام؟`)) {
                 subscribersList = subscribersList.filter(u => u.id !== userId);
                 if (db) {
+                    // حذف ملف المشترك فقط؛ حذف حساب Firebase Authentication
+                    // نفسه يتم من وحدة تحكم Firebase.
                     db.collection("subscribers").doc(userId).delete();
                 }
-                saveYearStateLocally();
                 updateAdminDashboard();
             }
         }
@@ -1535,9 +1624,9 @@
 
             const excelRows = [
                 ['تقرير المشتركين والمستخدمين في نظام التقويم السنوي'],
-                [`تاريخ التصدير: ${new Date().toLocaleDateString('ar-SA')} | المشرف العام: حسين يوسف الشهيب (0500686807)`],
+                [`تاريخ التصدير: ${new Date().toLocaleDateString('ar-SA')} | المشرف العام: حسين يوسف الشهيب`],
                 [],
-                ['م', 'اسم المشترك', 'البريد الإلكتروني', 'رقم الجوال', 'كلمة المرور', 'حالة الحساب', 'تاريخ التسجيل']
+                ['م', 'اسم المشترك', 'البريد الإلكتروني', 'رقم الجوال', 'حالة الحساب', 'تاريخ التسجيل']
             ];
 
             subscribersList.forEach((u, idx) => {
@@ -1546,7 +1635,6 @@
                     u.name || 'بدون اسم',
                     u.email || '',
                     u.phone || '',
-                    u.password || '••••••••',
                     (u.status === 'disabled') ? 'معطل' : 'نشط',
                     u.createdAt || ''
                 ]);
@@ -1560,7 +1648,6 @@
                 { wch: 26 },
                 { wch: 32 },
                 { wch: 18 },
-                { wch: 16 },
                 { wch: 14 },
                 { wch: 14 }
             ];
@@ -1581,9 +1668,9 @@
             document.getElementById('authBoxLoggedIn').classList.remove('hidden');
 
             const btnAdmin = document.getElementById('btnOpenAdminPanel');
-            if (user && (user.email.toLowerCase() === 'halshuhiyb@gmail.com' || user.isAdmin)) {
+            if (user && isAdminEmail(user.email) && isCurrentAdmin()) {
                 btnAdmin.classList.remove('hidden');
-                document.getElementById('userGreetingBox').textContent = `مدير النظام: ${user.name} (${user.phone})`;
+                document.getElementById('userGreetingBox').textContent = `مدير النظام: ${user.name}`;
             } else {
                 btnAdmin.classList.add('hidden');
                 document.getElementById('userGreetingBox').textContent = `المشترك: ${user.name}`;
@@ -1603,43 +1690,52 @@
            ربط أحداث الواجهة العامة
            ========================================================================= */
         document.addEventListener('DOMContentLoaded', () => {
+            // تنظيف بقايا النسخة القديمة: لا تُحفظ بيانات المشتركين أو الجلسة محلياً بعد الآن.
             try {
-                const s = localStorage.getItem('cal_subscribers_data');
-                if (s) subscribersList = JSON.parse(s);
+                localStorage.removeItem('cal_subscribers_data');
+                localStorage.removeItem('cal_logged_user');
             } catch(e) {}
-
-            try {
-                const savedSession = localStorage.getItem('cal_logged_user');
-                if (savedSession) {
-                    const parsedUser = JSON.parse(savedSession);
-                    if (parsedUser.email.toLowerCase() === 'halshuhiyb@gmail.com') {
-                        currentUser = parsedUser;
-                    } else {
-                        const verifiedUser = subscribersList.find(u => u.email.toLowerCase() === parsedUser.email.toLowerCase());
-                        if (verifiedUser && verifiedUser.status !== 'disabled') {
-                            currentUser = verifiedUser;
-                        } else {
-                            currentUser = null;
-                            localStorage.removeItem('cal_logged_user');
-                        }
-                    }
-                }
-            } catch(e) {
-                currentUser = null;
-            }
 
             const initialYear = parseInt(document.getElementById('inputYear').value) || 1448;
             loadYearState(initialYear);
             renderCalendar();
             updateAdminDashboard();
+            resetLoggedOutUI();
 
             // تفعيل المزامنة السحابية المباشرة من Firestore
             setupCloudSyncListeners(initialYear);
 
-            if (currentUser) {
-                applyLoggedInUI(currentUser);
-            } else {
-                resetLoggedOutUI();
+            // استعادة الجلسة وبناء currentUser من Firebase Authentication فقط.
+            if (auth) {
+                auth.onAuthStateChanged(async (authUser) => {
+                    if (!authUser) {
+                        currentUser = null;
+                        subscribersList = [];
+                        resetLoggedOutUI();
+                        loadYearState(state.year);
+                        renderCalendar();
+                        setupCloudSyncListeners(state.year);
+                        updateAdminDashboard();
+                        return;
+                    }
+                    try {
+                        const profile = await buildCurrentUser(authUser);
+                        if (profile.status === 'disabled' && !profile.isAdmin) {
+                            await auth.signOut();
+                            const feedback = document.getElementById('loginFeedback');
+                            feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                            feedback.textContent = '⛔ عذراً، هذا الحساب معطل حالياً من قبل مدير النظام.';
+                            return;
+                        }
+                        currentUser = profile;
+                        applyLoggedInUI(currentUser);
+                        loadYearState(state.year);
+                        renderCalendar();
+                        setupCloudSyncListeners(state.year);
+                    } catch (err) {
+                        console.error('Auth profile error:', err);
+                    }
+                });
             }
 
             const btnToggleLoginPass = document.getElementById('btnToggleLoginPass');
@@ -1695,7 +1791,7 @@
                 modalAuth.classList.add('hidden');
             });
 
-            document.getElementById('btnSubmitLogin').addEventListener('click', () => {
+            document.getElementById('btnSubmitLogin').addEventListener('click', async () => {
                 const email = document.getElementById('inputLoginEmail').value.trim();
                 const pass = document.getElementById('inputLoginPass').value;
                 const feedback = document.getElementById('loginFeedback');
@@ -1705,44 +1801,24 @@
                     feedback.textContent = 'يرجى إدخال البريد الإلكتروني وكلمة المرور';
                     return;
                 }
-
-                if (email.toLowerCase() === 'halshuhiyb@gmail.com') {
-                    currentUser = {
-                        name: 'حسين يوسف الشهيب',
-                        email: 'halshuhiyb@gmail.com',
-                        phone: '0500686807',
-                        isAdmin: true,
-                        status: 'active'
-                    };
-                } else {
-                    const found = subscribersList.find(u => u.email.toLowerCase() === email.toLowerCase());
-                    if (!found) {
-                        feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
-                        feedback.textContent = 'الحساب غير مسجل في النظام. يمكنك إنشاء حساب جديد من تبويب "إنشاء حساب جديد".';
-                        return;
-                    }
-                    if (found.status === 'disabled') {
-                        feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
-                        feedback.textContent = '⛔ عذراً، هذا الحساب معطل حالياً من قبل مدير النظام.';
-                        return;
-                    }
-                    currentUser = found;
+                if (!auth) {
+                    feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                    feedback.textContent = 'خدمة المصادقة غير متاحة حالياً؛ حاول مجدداً.';
+                    return;
                 }
-
-                localStorage.setItem('cal_logged_user', JSON.stringify(currentUser));
-
-                feedback.className = 'text-xs p-2 rounded bg-emerald-100 text-emerald-800 font-bold block';
-                feedback.textContent = `مرحباً بك ${currentUser.name}! تم تسجيل الدخول بنجاح.`;
-
-                applyLoggedInUI(currentUser);
-                loadYearState(state.year);
-                renderCalendar();
-                setupCloudSyncListeners(state.year);
-
-                setTimeout(() => { modalAuth.classList.add('hidden'); }, 1200);
+                try {
+                    await auth.signInWithEmailAndPassword(email, pass);
+                    document.getElementById('inputLoginPass').value = '';
+                    feedback.className = 'text-xs p-2 rounded bg-emerald-100 text-emerald-800 font-bold block';
+                    feedback.textContent = 'تم تسجيل الدخول بنجاح.';
+                    setTimeout(() => { modalAuth.classList.add('hidden'); }, 800);
+                } catch (err) {
+                    feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                    feedback.textContent = authErrorMessage(err);
+                }
             });
 
-            document.getElementById('btnSubmitRegister').addEventListener('click', () => {
+            document.getElementById('btnSubmitRegister').addEventListener('click', async () => {
                 const name = document.getElementById('inputRegName').value.trim();
                 const phone = document.getElementById('inputRegPhone').value.trim();
                 const email = document.getElementById('inputRegEmail').value.trim();
@@ -1754,69 +1830,67 @@
                     feedback.textContent = 'يرجى ملء جميع الحقول الإلزامية ورقم الجوال الصحيح';
                     return;
                 }
-
                 if (phone.length < 9) {
                     feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
-                    feedback.textContent = 'يرجى إدخال رقم جوال صحيح (مثال: 0500686807)';
+                    feedback.textContent = 'يرجى إدخال رقم جوال صحيح (مثال: 05xxxxxxxx)';
                     return;
                 }
-
-                if (subscribersList.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+                if (!auth || !db) {
                     feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
-                    feedback.textContent = 'البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.';
+                    feedback.textContent = 'خدمة المصادقة غير متاحة حالياً؛ حاول مجدداً.';
                     return;
                 }
-
-                const newUser = {
-                    id: 'user_' + Date.now(),
-                    name: name,
-                    email: email,
-                    phone: phone,
-                    password: pass,
-                    role: 'مشترك',
-                    status: 'active',
-                    createdAt: new Date().toISOString().split('T')[0],
-                    isVerified: true
-                };
-
-                subscribersList.push(newUser);
-                currentUser = newUser;
-
-                if (db) {
-                    db.collection("subscribers").doc(newUser.id).set(newUser);
+                try {
+                    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+                    document.getElementById('inputRegPass').value = '';
+                    try { await cred.user.updateProfile({ displayName: name }); } catch(e) {}
+                    // ملف المشترك بمعرف uid وبيانات الملف فقط، دون كلمة مرور.
+                    const profile = sanitizeSubscriberProfile({
+                        name: name,
+                        email: email,
+                        phone: phone,
+                        status: 'active',
+                        createdAt: new Date().toISOString().split('T')[0],
+                        isVerified: cred.user.emailVerified === true
+                    }, cred.user.uid);
+                    await db.collection('subscribers').doc(cred.user.uid).set(profileForFirestore(profile));
+                    feedback.className = 'text-xs p-2 rounded bg-emerald-100 text-emerald-800 font-bold block';
+                    feedback.textContent = 'تم إنشاء الحساب بنجاح ومزامنته سحابياً!';
+                    setTimeout(() => { modalAuth.classList.add('hidden'); }, 800);
+                } catch (err) {
+                    feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                    feedback.textContent = authErrorMessage(err);
                 }
-
-                localStorage.setItem('cal_logged_user', JSON.stringify(currentUser));
-                saveYearStateLocally();
-                updateAdminDashboard();
-
-                feedback.className = 'text-xs p-2 rounded bg-emerald-100 text-emerald-800 font-bold block';
-                feedback.textContent = 'تم إنشاء الحساب بنجاح ومزامنته سحابياً!';
-
-                applyLoggedInUI(currentUser);
-                loadYearState(state.year);
-                renderCalendar();
-                setupCloudSyncListeners(state.year);
-
-                setTimeout(() => { modalAuth.classList.add('hidden'); }, 1200);
             });
 
-            document.getElementById('btnDoLogout').addEventListener('click', () => {
+            document.getElementById('btnDoLogout').addEventListener('click', async () => {
+                try { if (auth) await auth.signOut(); } catch(e) {}
                 currentUser = null;
-                localStorage.removeItem('cal_logged_user');
                 resetLoggedOutUI();
                 loadYearState(state.year);
                 renderCalendar();
                 modalAuth.classList.add('hidden');
             });
 
-            document.getElementById('btnForgotPass').addEventListener('click', () => {
+            document.getElementById('btnForgotPass').addEventListener('click', async () => {
                 const em = document.getElementById('inputLoginEmail').value.trim();
+                const feedback = document.getElementById('loginFeedback');
                 if (!em) {
                     alert('يرجى كتابة بريدك الإلكتروني في خانة البريد أولاً');
                     return;
                 }
-                alert(`تم إرسال رابط إعادة تعيين كلمة المرور إلى البريد: ${em}`);
+                if (!auth) {
+                    alert('خدمة المصادقة غير متاحة حالياً؛ حاول مجدداً.');
+                    return;
+                }
+                try {
+                    await auth.sendPasswordResetEmail(em);
+                    feedback.className = 'text-xs p-2 rounded bg-emerald-100 text-emerald-800 font-bold block';
+                    feedback.textContent = `إن كان البريد مسجلاً، فسيصلك رابط إعادة تعيين كلمة المرور إلى: ${em}`;
+                } catch (err) {
+                    feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                    feedback.textContent = authErrorMessage(err);
+                }
             });
 
             // لوحة تحكم المدير
@@ -1840,12 +1914,12 @@
             document.getElementById('btnOpenAddUserModal').addEventListener('click', openAddUserModal);
             document.getElementById('btnCloseUserForm').addEventListener('click', () => modalUserForm.classList.add('hidden'));
 
-            document.getElementById('btnSaveUserForm').addEventListener('click', () => {
+            document.getElementById('btnSaveUserForm').addEventListener('click', async () => {
                 const editId = document.getElementById('formUserId').value;
                 const name = document.getElementById('formUserName').value.trim();
                 const email = document.getElementById('formUserEmail').value.trim();
                 const phone = document.getElementById('formUserPhone').value.trim();
-                const pass = document.getElementById('formUserPass').value.trim();
+                const pass = document.getElementById('formUserPass').value;
                 const status = document.getElementById('formUserStatus').value;
                 const feedback = document.getElementById('userFormFeedback');
 
@@ -1854,41 +1928,59 @@
                     feedback.textContent = 'يرجى إدخال الاسم والبريد الإلكتروني على الأقل';
                     return;
                 }
-
-                if (editId) {
-                    const user = subscribersList.find(u => u.id === editId);
-                    if (user) {
-                        user.name = name;
-                        user.email = email;
-                        user.phone = phone;
-                        if (pass) user.password = pass;
-                        user.status = status;
-                        if (db) db.collection("subscribers").doc(user.id).set(user, { merge: true });
-                    }
-                } else {
-                    if (subscribersList.some(u => u.email.toLowerCase() === email.toLowerCase())) {
-                        feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
-                        feedback.textContent = 'البريد الإلكتروني مسجل مسبقاً لمستخدم آخر';
-                        return;
-                    }
-                    const newUserObj = {
-                        id: 'user_' + Date.now(),
-                        name: name,
-                        email: email,
-                        phone: phone || '0500686807',
-                        password: pass || '123456',
-                        role: 'مشترك',
-                        status: status,
-                        createdAt: new Date().toISOString().split('T')[0],
-                        isVerified: true
-                    };
-                    subscribersList.push(newUserObj);
-                    if (db) db.collection("subscribers").doc(newUserObj.id).set(newUserObj);
+                if (!isCurrentAdmin() || !db) {
+                    feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                    feedback.textContent = 'هذه العملية متاحة لمدير النظام المسجل دخوله فقط.';
+                    return;
                 }
 
-                saveYearStateLocally();
-                updateAdminDashboard();
-                modalUserForm.classList.add('hidden');
+                try {
+                    if (editId) {
+                        // تعديل بيانات الملف فقط؛ البريد وكلمة المرور يُداران عبر
+                        // Firebase Authentication (إعادة تعيين من رابط البريد).
+                        const user = subscribersList.find(u => u.id === editId);
+                        if (!user) return;
+                        const updated = sanitizeSubscriberProfile({
+                            name: name,
+                            email: user.email,
+                            phone: phone,
+                            status: isAdminEmail(user.email) ? 'active' : status,
+                            createdAt: user.createdAt,
+                            isVerified: user.isVerified
+                        }, user.id);
+                        await db.collection('subscribers').doc(user.id).set(profileForFirestore(updated));
+                    } else {
+                        if (!pass || pass.length < 6) {
+                            feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                            feedback.textContent = 'أدخل كلمة مرور مؤقتة للمستخدم الجديد (6 خانات على الأقل)؛ لن تُحفظ في قاعدة البيانات.';
+                            return;
+                        }
+                        // إنشاء حساب المصادقة عبر تطبيق Firebase ثانوي حتى لا
+                        // تنتهي جلسة مدير النظام الحالية.
+                        const secondary = firebase.initializeApp(firebaseConfig, 'secondary-' + Date.now());
+                        try {
+                            const cred = await secondary.auth().createUserWithEmailAndPassword(email, pass);
+                            const profile = sanitizeSubscriberProfile({
+                                name: name,
+                                email: email,
+                                phone: phone,
+                                status: status,
+                                createdAt: new Date().toISOString().split('T')[0],
+                                isVerified: false
+                            }, cred.user.uid);
+                            await db.collection('subscribers').doc(cred.user.uid).set(profileForFirestore(profile));
+                            await secondary.auth().signOut();
+                        } finally {
+                            await secondary.delete();
+                        }
+                    }
+                    document.getElementById('formUserPass').value = '';
+                    updateAdminDashboard();
+                    modalUserForm.classList.add('hidden');
+                } catch (err) {
+                    feedback.className = 'text-xs p-2 rounded bg-rose-100 text-rose-800 font-bold block';
+                    feedback.textContent = authErrorMessage(err);
+                }
             });
 
             document.getElementById('btnPrevYear').addEventListener('click', () => {
@@ -2024,13 +2116,13 @@
                     });
 
                     row.innerHTML = `
-                        <input type="text" value="${sh.title}" class="sh-title flex-1 min-w-[120px] p-1 border rounded font-bold" placeholder="اسم الإجازة">
+                        <input type="text" value="${escapeHtml(sh.title)}" class="sh-title flex-1 min-w-[120px] p-1 border rounded font-bold" placeholder="اسم الإجازة">
                         <span class="text-slate-600 text-[11px]">شهر:</span>
                         <select class="sh-month p-1 border rounded text-xs">${opts}</select>
                         <span class="text-slate-600 text-[11px]">يوم:</span>
-                        <input type="number" min="1" max="30" value="${sh.startDay}" class="sh-start w-12 p-1 border rounded text-center font-bold">
+                        <input type="number" min="1" max="30" value="${escapeHtml(parseInt(sh.startDay) || 1)}" class="sh-start w-12 p-1 border rounded text-center font-bold">
                         <span class="text-slate-600 text-[11px]">المدة:</span>
-                        <input type="number" min="1" max="90" value="${sh.days}" class="sh-days w-12 p-1 border rounded text-center font-bold text-amber-700">
+                        <input type="number" min="1" max="90" value="${escapeHtml(parseInt(sh.days) || 1)}" class="sh-days w-12 p-1 border rounded text-center font-bold text-amber-700">
                         <button type="button" class="sh-del text-red-500 hover:text-red-700 px-1 font-bold">✕</button>
                     `;
 
@@ -2123,7 +2215,7 @@
                 state.headerOrg = document.getElementById('inputHeaderOrg').value.trim() || SYSTEM_DEFAULT_HEADER.headerOrg;
 
                 const uId = getUserStorageId();
-                const isAdmin = currentUser && (currentUser.email.toLowerCase() === 'halshuhiyb@gmail.com' || currentUser.isAdmin);
+                const isAdmin = isCurrentAdmin();
 
                 const headerPayload = {
                     headerNames: state.headerNames,
