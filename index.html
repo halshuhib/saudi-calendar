@@ -241,6 +241,8 @@
                     <button id="btnNextYear" class="px-2 py-1 hover:bg-slate-700 rounded text-slate-200 transition font-bold" title="السنة التالية">▶</button>
                 </div>
 
+                <button id="btnGoToday" class="px-2.5 py-1 bg-rose-700 hover:bg-rose-600 rounded-lg border border-rose-600 text-white font-bold transition text-xs" title="الرجوع إلى تاريخ اليوم الحالي">📍 تاريخ اليوم</button>
+
                 <div class="flex bg-slate-800 rounded-lg p-0.5 border border-slate-700">
                     <button id="btnModeHijri" class="px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white">هجري أساسي</button>
                     <button id="btnModeGreg" class="px-2.5 py-1 rounded font-bold transition text-xs text-slate-300 hover:text-white">ميلادي أساسي</button>
@@ -2459,6 +2461,29 @@
                 loadYearState(state.year, true);
                 renderCalendar();
                 setupCloudSyncListeners(state.year);
+            });
+
+            // زر «تاريخ اليوم»: يرجع بالعرض إلى سنة اليوم الحالي بحسب الأساس المختار
+            // ويمرّر إلى خلية اليوم المميزة أصلاً، في العرضين السنوي والشهري
+            document.getElementById('btnGoToday').addEventListener('click', () => {
+                const now = new Date();
+                const todayYear = (state.primaryMode === 'hijri')
+                    ? julianToHijri(todayJulianDay()).year
+                    : now.getFullYear();
+                saveYearStateLocally();
+                state.year = todayYear;
+                document.getElementById('inputYear').value = todayYear;
+                loadYearState(todayYear, true);
+                // العرض الشهري: إعادة ضبط الشهر المعروض إلى شهر اليوم الحالي
+                viewMonth = null;
+                renderCalendar();
+                setupCloudSyncListeners(todayYear);
+                // تمرير سلس إلى خلية اليوم الحالي بعد اكتمال الرسم
+                requestAnimationFrame(() => {
+                    const cell = document.querySelector(
+                        (viewMode === 'month' ? '#monthlyView ' : '#yearlyMain ') + '.today-cell');
+                    if (cell) cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
             });
 
             document.getElementById('inputYear').addEventListener('change', (e) => {
