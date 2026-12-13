@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.4</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.5</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -254,7 +254,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8.4 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.5 (أم القرى دقيق)</span>
                     <button id="btnCheckUpdate" type="button" class="hover:bg-emerald-800 rounded px-1 transition" title="التحقق من وجود تحديث وتحديث الصفحة">🔄</button>
                 </span>
             </div>
@@ -314,7 +314,7 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.4</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.5</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
@@ -1270,6 +1270,11 @@
             }
         }
 
+        // لون ثابت لكل شهر مقابل بحسب رقم الشهر: فردي أحمر وزوجي أزرق، أينما ظهر
+        function monthColorClass(monthNum) {
+            return (monthNum % 2 === 1) ? 'text-rose-700' : 'text-blue-700';
+        }
+
         function renderCalendar() {
             const tableHead = document.getElementById('calendarHead');
             const tableBody = document.getElementById('calendarBody');
@@ -1386,7 +1391,7 @@
             let bodyHtml = '';
             monthsData.forEach((mInfo) => {
                 const mNumber = mInfo.monthNum;
-                let monthTitle, subTitle1, subTitle2;
+                let monthTitle, subTitle1, subTitle2, subMonth1, subMonth2;
 
                 if (isHijri) {
                     monthTitle = dirRTL ? HIJRI_MONTHS_AR[mNumber - 1] : HIJRI_MONTHS_EN[mNumber - 1];
@@ -1396,6 +1401,8 @@
                     const smName2 = dirRTL ? GREG_MONTHS_SHORT_AR[gEnd.getMonth()] : GREG_MONTHS_SHORT_EN[gEnd.getMonth()];
                     subTitle1 = `${smName1} ${gStart.getFullYear()}`;
                     subTitle2 = (gStart.getMonth() !== gEnd.getMonth()) ? `${smName2} ${gEnd.getFullYear()}` : '';
+                    subMonth1 = gStart.getMonth() + 1;
+                    subMonth2 = gEnd.getMonth() + 1;
                 } else {
                     monthTitle = dirRTL ? GREG_MONTHS_AR[mNumber - 1] : GREG_MONTHS_EN[mNumber - 1];
                     const hStart = julianToHijri(mInfo.startJd);
@@ -1404,20 +1411,22 @@
                     const shName2 = dirRTL ? HIJRI_MONTHS_AR[hEnd.month - 1].split(' ')[0] : HIJRI_MONTHS_EN[hEnd.month - 1].split(' ')[0];
                     subTitle1 = `${shName1} ${hStart.year}`;
                     subTitle2 = (hStart.month !== hEnd.month) ? `${shName2} ${hEnd.year}` : '';
+                    subMonth1 = hStart.month;
+                    subMonth2 = hEnd.month;
                 }
 
                 let startOffset = (mInfo.startDow - baseStartDow + 7) % 7;
                 bodyHtml += `<tr class="border-b border-slate-700 cal-row hover:bg-slate-50/50 transition">`;
 
                 const monthInitialSeasonClass = getSeasonClassForDate(mInfo.startDate);
-                // تم ضبط الألوان هنا لتتطابق تماماً: الأول أزرق والثاني أحمر
+                // لون كل شهر مقابل ثابت برقم الشهر نفسه، فيتناغم اسمه مع تواريخه في كل الصفوف
                 bodyHtml += `
                     <td class="border-r border-l border-slate-900 bg-white px-1 py-0.5 text-center align-middle ${monthInitialSeasonClass}">
                         <div class="flex flex-col items-center justify-center h-full text-center">
                             <div class="font-kashida font-black text-xs sm:text-[13px] text-slate-950 leading-tight tracking-wide text-center">${monthTitle}</div>
                             <div class="flex items-center justify-center gap-1.5 text-[9px] sm:text-[10px] font-black text-slate-700 mt-0.5 text-center">
-                                <span class="text-blue-700 font-extrabold">${subTitle1}</span>
-                                ${subTitle2 ? `<span class="text-rose-700 font-extrabold">${subTitle2}</span>` : ''}
+                                <span class="${monthColorClass(subMonth1)} font-extrabold">${subTitle1}</span>
+                                ${subTitle2 ? `<span class="${monthColorClass(subMonth2)} font-extrabold">${subTitle2}</span>` : ''}
                             </div>
                         </div>
                     </td>
@@ -1445,13 +1454,10 @@
 
                         if (isHijri) {
                             secondaryNum = gDateVal.getDate();
-                            const isFirstGreg = (gDateVal.getMonth() === mInfo.startDate.getMonth());
-                            secondaryColor = isFirstGreg ? 'text-blue-700' : 'text-rose-700';
+                            secondaryColor = monthColorClass(gDateVal.getMonth() + 1);
                         } else {
                             secondaryNum = hDateVal.day;
-                            const hStart = julianToHijri(mInfo.startJd);
-                            const isFirstHijri = (hDateVal.month === hStart.month);
-                            secondaryColor = isFirstHijri ? 'text-blue-700' : 'text-rose-700';
+                            secondaryColor = monthColorClass(hDateVal.month);
                         }
 
                         // فحص الإجازات والرواتب بالرقم الجولياني الدقيق (يعمل بالهجري والميلادي معاً)
@@ -1509,7 +1515,7 @@
         }
 
 
-        // ===== مزايا v3.8.4 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        // ===== مزايا v3.8.5 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
         let viewMode = 'year';
         let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
 
@@ -1633,7 +1639,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.4//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.5//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -1848,7 +1854,7 @@
                 const dark = (!isWk && (isSalary || isNational));
                 cells += `<div class="m-cell rounded-lg border border-slate-300 flex flex-col items-center justify-center ${jd === todayJulianDay() ? 'today-cell' : ''}" style="background-color:${escapeHtml(bg)}">
                     <span class="font-black text-base ${dark ? 'text-white' : 'text-slate-950'}">${d}</span>
-                    <span class="text-[10px] font-bold ${dark ? 'text-white' : 'text-slate-600'}">${secondary}</span>
+                    <span class="text-[10px] font-bold ${dark ? 'text-white' : monthColorClass(isHijri ? g.getMonth() + 1 : h.month)}">${secondary}</span>
                     ${jd === todayJulianDay() ? '<span class="today-dot"></span>' : ''}
                 </div>`;
             }
@@ -2559,8 +2565,8 @@
             document.getElementById('btnViewMonth').addEventListener('click', () => setViewMode('month'));
             if (window.innerWidth < 768) setViewMode('month');
 
-            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.4) =====
-            const APP_VERSION = '3.8.4';
+            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.5) =====
+            const APP_VERSION = '3.8.5';
             // مقارنة إصدارين بصيغة x.y.z: تعيد 1 إن كان a أحدث من b، و-1 إن كان أقدم، و0 عند التساوي
             function compareVersions(a, b) {
                 const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
