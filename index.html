@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.2</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.3</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -252,7 +252,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8.2 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.3 (أم القرى دقيق)</span>
                 </span>
             </div>
 
@@ -311,7 +311,7 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.2</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.3</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
@@ -936,6 +936,7 @@
         };
 
         let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let primaryModeChosen = false; // يختار المستخدم الأساس صراحة في هذه الجلسة
         let currentUser = null;
 
         let subscribersList = [];
@@ -1175,7 +1176,7 @@
                     const cloudYearData = doc.data();
                     localStorage.setItem(`cal_system_master_yr_${yearNum}`, JSON.stringify(cloudYearData));
                     if (!currentUser || isCurrentAdmin()) {
-                        loadYearState(yearNum);
+                        loadYearState(yearNum, true);
                         renderCalendar();
                     }
                 }
@@ -1191,7 +1192,9 @@
             }
         }
 
-        function loadYearState(yearNum) {
+        function loadYearState(yearNum, preservePrimaryMode) {
+            const chosenPrimaryMode = state.primaryMode;
+            const chosenLang = state.lang;
             try {
                 const userKey = getUserStorageId();
                 const userYearData = localStorage.getItem(`cal_config_u_${userKey}_yr_${yearNum}`);
@@ -1211,6 +1214,13 @@
                 state = JSON.parse(JSON.stringify(DEFAULT_STATE));
             }
             state.year = parseInt(yearNum);
+            // التنقل بين السنوات لا يغيّر الأساس المختار: بيانات سنة جديدة
+            // بلا إعدادات محفوظة ترجع للافتراضي الهجري، فيُستعاد اختيار
+            // المستخدم (ميلادي/هجري) ولغته بعد التحميل.
+            if (preservePrimaryMode && primaryModeChosen) {
+                state.primaryMode = chosenPrimaryMode;
+                state.lang = chosenLang;
+            }
         }
 
         function saveYearStateLocally() {
@@ -1279,6 +1289,12 @@
 
             const isHijri = (state.primaryMode === 'hijri');
             const targetYear = parseInt(state.year);
+            const btnModeH = document.getElementById('btnModeHijri');
+            const btnModeG = document.getElementById('btnModeGreg');
+            if (btnModeH && btnModeG) {
+                btnModeH.className = 'px-2.5 py-1 rounded font-bold transition text-xs ' + (isHijri ? 'bg-[#009bb0] text-white' : 'text-slate-300 hover:text-white');
+                btnModeG.className = 'px-2.5 py-1 rounded font-bold transition text-xs ' + (!isHijri ? 'bg-[#009bb0] text-white' : 'text-slate-300 hover:text-white');
+            }
 
             let eidJdRanges = [];
             let schoolJdRanges = [];
@@ -1483,7 +1499,7 @@
         }
 
 
-        // ===== مزايا v3.8.2 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        // ===== مزايا v3.8.3 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
         let viewMode = 'year';
         let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
 
@@ -1607,7 +1623,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.2//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.3//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -2423,7 +2439,7 @@
                 saveYearStateLocally();
                 state.year = parseInt(state.year) - 1;
                 document.getElementById('inputYear').value = state.year;
-                loadYearState(state.year);
+                loadYearState(state.year, true);
                 renderCalendar();
                 setupCloudSyncListeners(state.year);
             });
@@ -2432,7 +2448,7 @@
                 saveYearStateLocally();
                 state.year = parseInt(state.year) + 1;
                 document.getElementById('inputYear').value = state.year;
-                loadYearState(state.year);
+                loadYearState(state.year, true);
                 renderCalendar();
                 setupCloudSyncListeners(state.year);
             });
@@ -2441,7 +2457,7 @@
                 saveYearStateLocally();
                 const yr = parseInt(e.target.value) || 1448;
                 state.year = yr;
-                loadYearState(yr);
+                loadYearState(yr, true);
                 renderCalendar();
                 setupCloudSyncListeners(yr);
             });
@@ -2449,9 +2465,13 @@
             const btnH = document.getElementById('btnModeHijri');
             const btnG = document.getElementById('btnModeGreg');
             btnH.addEventListener('click', () => {
+                if (state.primaryMode !== 'hijri' && state.year > 1800) {
+                    // السنة الهجرية المقابلة لمنتصف السنة الميلادية المعروضة
+                    state.year = julianToHijri(gregorianToJulian(parseInt(state.year), 7, 1)).year;
+                }
                 state.primaryMode = 'hijri';
+                primaryModeChosen = true;
                 viewMonth = null;
-                if (state.year > 1800) state.year = 1448;
                 document.getElementById('inputYear').value = state.year;
                 btnH.className = 'px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white';
                 btnG.className = 'px-2.5 py-1 rounded font-bold transition text-xs text-slate-300 hover:text-white';
@@ -2459,9 +2479,13 @@
             });
 
             btnG.addEventListener('click', () => {
+                if (state.primaryMode !== 'greg' && state.year < 1800) {
+                    // السنة الميلادية المقابلة لمنتصف السنة الهجرية المعروضة
+                    state.year = julianToGregorian(hijriToJulian(parseInt(state.year), 7, 1)).getFullYear();
+                }
                 state.primaryMode = 'greg';
+                primaryModeChosen = true;
                 viewMonth = null;
-                if (state.year < 1800) state.year = 2026;
                 document.getElementById('inputYear').value = state.year;
                 btnG.className = 'px-2.5 py-1 rounded font-bold transition text-xs bg-[#009bb0] text-white';
                 btnH.className = 'px-2.5 py-1 rounded font-bold transition text-xs text-slate-300 hover:text-white';
