@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.3</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.4</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -252,7 +252,8 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8.3 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.4 (أم القرى دقيق)</span>
+                    <button id="btnCheckUpdate" type="button" class="hover:bg-emerald-800 rounded px-1 transition" title="التحقق من وجود تحديث وتحديث الصفحة">🔄</button>
                 </span>
             </div>
 
@@ -311,11 +312,18 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.3</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.4</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
         </div>
+    </div>
+
+    <!-- إشعار وجود نسخة جديدة -->
+    <div id="updateNotice" class="no-print hidden bg-amber-100 border-b border-amber-400 px-4 py-2 text-sm font-bold text-amber-900 flex justify-center items-center gap-3 flex-wrap">
+        <span id="updateNoticeText"></span>
+        <button id="btnApplyUpdate" type="button" class="bg-amber-600 hover:bg-amber-500 text-white rounded-lg px-3 py-1 transition">حدّث الآن 🔄</button>
+        <button id="btnDismissUpdate" type="button" class="text-amber-700 hover:text-amber-900 px-1" title="إخفاء الإشعار">✕</button>
     </div>
 
     <!-- عدّادات أقرب راتب وإجازة -->
@@ -1499,7 +1507,7 @@
         }
 
 
-        // ===== مزايا v3.8.3 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        // ===== مزايا v3.8.4 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
         let viewMode = 'year';
         let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
 
@@ -1623,7 +1631,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.3//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.4//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -2525,6 +2533,53 @@
             document.getElementById('btnViewYear').addEventListener('click', () => setViewMode('year'));
             document.getElementById('btnViewMonth').addEventListener('click', () => setViewMode('month'));
             if (window.innerWidth < 768) setViewMode('month');
+
+            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.4) =====
+            const APP_VERSION = '3.8.4';
+            // مقارنة إصدارين بصيغة x.y.z: تعيد 1 إن كان a أحدث من b، و-1 إن كان أقدم، و0 عند التساوي
+            function compareVersions(a, b) {
+                const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
+                const pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+                for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+                    const d = (pa[i] || 0) - (pb[i] || 0);
+                    if (d !== 0) return d > 0 ? 1 : -1;
+                }
+                return 0;
+            }
+            // إعادة تحميل متجاوزة للذاكرة المؤقتة مع تحديث تسجيل Service Worker
+            async function forceReload() {
+                try {
+                    if ('serviceWorker' in navigator) {
+                        const reg = await navigator.serviceWorker.getRegistration();
+                        if (reg) await reg.update();
+                    }
+                } catch (e) { /* تجاهل صامت، إعادة التحميل تكفي */ }
+                const url = new URL(window.location.href);
+                url.searchParams.set('v', Date.now().toString());
+                window.location.replace(url.toString());
+            }
+            // فحص أحدث نسخة منشورة من نفس الموقع دون تخزين مؤقت؛ الفشل صامت تماماً
+            async function checkForUpdate() {
+                try {
+                    const res = await fetch('index.html?check=' + Date.now(), { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const html = await res.text();
+                    const m = html.match(/الإصدار\s*(\d+\.\d+\.\d+)/);
+                    if (!m) return;
+                    if (compareVersions(m[1], APP_VERSION) > 0) {
+                        document.getElementById('updateNoticeText').textContent =
+                            'توجد نسخة جديدة ' + m[1] + ' (نسختك الحالية ' + APP_VERSION + ') — حدّث الآن';
+                        document.getElementById('updateNotice').classList.remove('hidden');
+                    }
+                } catch (e) { /* تجاهل صامت: لا إزعاج عند فشل الفحص */ }
+            }
+            document.getElementById('btnCheckUpdate').addEventListener('click', forceReload);
+            document.getElementById('btnApplyUpdate').addEventListener('click', forceReload);
+            document.getElementById('btnDismissUpdate').addEventListener('click', () => {
+                document.getElementById('updateNotice').classList.add('hidden');
+            });
+            checkForUpdate();
+            setInterval(checkForUpdate, 60 * 60 * 1000);
 
             // PWA: تسجيل Service Worker وزر التثبيت
             if ('serviceWorker' in navigator) {
