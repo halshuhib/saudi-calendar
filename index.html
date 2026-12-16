@@ -3,9 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.5</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.6</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="التقويم">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -254,7 +259,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8.5 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.6 (أم القرى دقيق)</span>
                     <button id="btnCheckUpdate" type="button" class="hover:bg-emerald-800 rounded px-1 transition" title="التحقق من وجود تحديث وتحديث الصفحة">🔄</button>
                 </span>
             </div>
@@ -314,7 +319,7 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.5</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.6</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
@@ -1515,7 +1520,7 @@
         }
 
 
-        // ===== مزايا v3.8.5 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
+        // ===== مزايا v3.8.6 المجانية: اليوم الحالي، العدّادات، ICS، PDF، العرض الشهري =====
         let viewMode = 'year';
         let viewMonth = null; // {year, month} بوضع العرض الأساسي الحالي
 
@@ -1639,7 +1644,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.5//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.6//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -2565,8 +2570,8 @@
             document.getElementById('btnViewMonth').addEventListener('click', () => setViewMode('month'));
             if (window.innerWidth < 768) setViewMode('month');
 
-            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.5) =====
-            const APP_VERSION = '3.8.5';
+            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.6) =====
+            const APP_VERSION = '3.8.6';
             // مقارنة إصدارين بصيغة x.y.z: تعيد 1 إن كان a أحدث من b، و-1 إن كان أقدم، و0 عند التساوي
             function compareVersions(a, b) {
                 const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
@@ -2617,17 +2622,29 @@
                 navigator.serviceWorker.register('sw.js').catch(() => {});
             }
             let deferredInstallPrompt = null;
+            const btnInstallApp = document.getElementById('btnInstallApp');
+            const isStandaloneApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            const isIOSDevice = /iphone|ipad|ipod/i.test(window.navigator.userAgent)
+                || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+            // سفاري آيفون لا يطلق beforeinstallprompt أبداً، فنظهر الزر مع إرشاد يدوي
+            if (isIOSDevice && !isStandaloneApp) btnInstallApp.classList.remove('hidden');
             window.addEventListener('beforeinstallprompt', (e) => {
                 e.preventDefault();
                 deferredInstallPrompt = e;
-                document.getElementById('btnInstallApp').classList.remove('hidden');
+                if (!isStandaloneApp) btnInstallApp.classList.remove('hidden');
             });
-            document.getElementById('btnInstallApp').addEventListener('click', async () => {
-                if (!deferredInstallPrompt) return;
-                deferredInstallPrompt.prompt();
-                await deferredInstallPrompt.userChoice;
-                deferredInstallPrompt = null;
-                document.getElementById('btnInstallApp').classList.add('hidden');
+            window.addEventListener('appinstalled', () => btnInstallApp.classList.add('hidden'));
+            btnInstallApp.addEventListener('click', async () => {
+                if (deferredInstallPrompt) {
+                    deferredInstallPrompt.prompt();
+                    await deferredInstallPrompt.userChoice;
+                    deferredInstallPrompt = null;
+                    btnInstallApp.classList.add('hidden');
+                    return;
+                }
+                if (isIOSDevice) {
+                    alert('لتثبيت التقويم على آيفون:\n\n1) اضغط زر المشاركة ⬆️ أسفل سفاري.\n2) اختر «إضافة إلى الشاشة الرئيسية».\n3) اضغط «إضافة».\n\nسيظهر التقويم كتطبيق بأيقونته على شاشتك.');
+                }
             });
 
             document.getElementById('btnExportBackup').addEventListener('click', () => {
