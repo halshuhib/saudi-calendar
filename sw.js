@@ -1,7 +1,7 @@
-// Service Worker لتقويم saudi-calendar v3.8.6
+// Service Worker لتقويم saudi-calendar v3.8.7
 // network-first للصفحة حتى لا تكسر التحديثات على GitHub Pages،
 // وcache-first للأصول الثابتة المحلية فقط. لا تُخزَّن طلبات Firebase.
-const CACHE = 'saudi-calendar-v386';
+const CACHE = 'saudi-calendar-v387';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
