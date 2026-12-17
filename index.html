@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.7</title>
+    <title>التقويم الهجري والميلادي السنوي - الإصدار 3.8.8</title>
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
@@ -259,7 +259,7 @@
 
                 <span class="bg-emerald-950 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1" title="قاعدة بيانات Firestore متصلة">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>سحابي v3.8.7 (أم القرى دقيق)</span>
+                    <span>سحابي v3.8.8 (أم القرى دقيق)</span>
                     <button id="btnCheckUpdate" type="button" class="hover:bg-emerald-800 rounded px-1 transition" title="التحقق من وجود تحديث وتحديث الصفحة">🔄</button>
                 </span>
             </div>
@@ -319,7 +319,7 @@
         <div class="flex items-center gap-2">
             <span id="cloudPulse" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="cloudStatusText">الوضع السحابي: متصل بقاعدة بيانات Firestore سحابياً | المزامنة فورية عالمياً</span>
-            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.7</span>
+            <span class="text-indigo-300 font-bold bg-indigo-900/60 px-1.5 py-0.2 rounded border border-indigo-700/50">v3.8.8</span>
         </div>
         <div id="userGreetingBox" class="font-bold text-amber-300">
             الترويسة المعتمدة للنظام: حسين يوسف الشهيب (إمارة المنطقة الشرقية)
@@ -333,12 +333,10 @@
         <button id="btnDismissUpdate" type="button" class="text-amber-700 hover:text-amber-900 px-1" title="إخفاء الإشعار">✕</button>
     </div>
 
-    <!-- بودكاست تك الخليج: زر بسيط أعلى الصفحة لا يزحم التقويم -->
+    <!-- بودكاست تك الخليج: زر أعلى الصفحة يشغّل الحلقة داخل الصفحة نفسها -->
     <div class="no-print bg-slate-900 px-3 pt-2 pb-2 flex flex-col items-center gap-2">
-        <button id="btnPodcast" type="button" aria-expanded="false" aria-controls="podcastPanel"
-            class="px-5 py-2 rounded-full bg-gradient-to-l from-teal-600 to-sky-700 hover:from-teal-500 hover:to-sky-600 text-white text-base sm:text-lg font-black shadow transition">
-            ▶ تك الخليج — أحدث حلقة
-        </button>
+        <button id="btnPodcast" type="button" aria-expanded="false" aria-controls="podcastPanel" aria-pressed="false"
+            class="px-5 py-2 rounded-full bg-gradient-to-l from-teal-600 to-sky-700 hover:from-teal-500 hover:to-sky-600 text-white text-base sm:text-lg font-black shadow transition">▶ تك الخليج — أحدث حلقة</button>
         <section id="podcastPanel" style="display:none" class="hidden w-full max-w-2xl bg-white text-slate-900 rounded-xl shadow-lg border border-slate-300 px-4 py-3 text-right" aria-live="polite">
             <div class="flex items-start justify-between gap-3">
                 <div>
@@ -346,10 +344,16 @@
                     <h2 id="podcastTitle" class="text-lg sm:text-xl font-black leading-snug"></h2>
                     <div id="podcastDate" class="text-sm font-bold text-slate-500"></div>
                 </div>
-                <button id="btnClosePodcast" type="button" class="text-slate-400 hover:text-red-500 text-xl font-bold p-1 shrink-0" title="إغلاق لوحة البودكاست">✕ إغلاق</button>
+                <button id="btnClosePodcast" type="button" class="text-slate-400 hover:text-red-500 text-xl font-bold p-1 shrink-0" title="إغلاق لوحة البودكاست وإيقاف التشغيل">✕ إغلاق</button>
             </div>
             <p id="podcastStatus" style="display:none" class="hidden mt-2 text-sm font-bold text-amber-700 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2"></p>
-            <div id="podcastBody" class="mt-3 flex flex-wrap gap-2"></div>
+            <div class="mt-3 flex flex-col gap-2">
+                <audio id="podcastAudio" controls preload="metadata" class="w-full"></audio>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btnPodcastRetry" type="button" style="display:none" class="hidden px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-sm font-black shadow transition">↻ إعادة المحاولة</button>
+                    <span class="text-xs font-bold text-slate-500">يعمل هنا داخل الصفحة، دون مغادرتها.</span>
+                </div>
+            </div>
         </section>
     </div>
 
@@ -1664,7 +1668,7 @@
             });
             const esc = (t) => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
             const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.7//AR\r\nCALSCALE:GREGORIAN\r\n';
+            let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//saudi-calendar//v3.8.8//AR\r\nCALSCALE:GREGORIAN\r\n';
             events.sort((a, b) => a.start - b.start).forEach((ev, i) => {
                 ics += 'BEGIN:VEVENT\r\n'
                     + `UID:saudi-calendar-${state.year}-${i}-${Math.round(ev.start)}@halshuhib.github.io\r\n`
@@ -2590,8 +2594,8 @@
             document.getElementById('btnViewMonth').addEventListener('click', () => setViewMode('month'));
             if (window.innerWidth < 768) setViewMode('month');
 
-            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.7) =====
-            const APP_VERSION = '3.8.7';
+            // ===== زر التحديث وإشعار النسخة الجديدة (v3.8.8) =====
+            const APP_VERSION = '3.8.8';
             // مقارنة إصدارين بصيغة x.y.z: تعيد 1 إن كان a أحدث من b، و-1 إن كان أقدم، و0 عند التساوي
             function compareVersions(a, b) {
                 const pa = String(a).split('.').map(n => parseInt(n, 10) || 0);
@@ -2865,35 +2869,38 @@
         });
     </script>
     <script>
-        // ===== بودكاست «تك الخليج» (v3.8.7): سكريبت مستقل لا يمس الدخول أو التقويم أو التثبيت =====
+        // ===== بودكاست «تك الخليج» (v3.8.8): تشغيل داخل الصفحة، سكريبت مستقل لا يمس الدخول أو التقويم أو التثبيت =====
         (function () {
             var LATEST_URL = 'https://halshuhib.github.io/netguard-pro/podcast/latest.json';
+            // حلقة احتياطية مضمّنة تعمل فوراً حتى لو تعذر جلب latest.json
             var FALLBACK = {
-                title: 'دفاع مقيد وثغرة مفتوحة ورقائق عملاقة',
+                title: 'أخبار التكنولوجيا اليومية: رقائق ووكلاء ومنافسة',
                 date: '2026-12-17',
-                audioUrl: '',
-                instagramUrl: 'https://www.instagram.com/reel/DhCaLt6sP-L/',
-                facebookUrl: 'https://facebook.com/reel/1493011012938366/'
+                audioUrl: 'https://anchor.fm/s/11b918a18/podcast/play/131630959/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-11-17%2F04701453-fa16-4ddf-999b-43ed8a205d77.mp3'
             };
             var btn = document.getElementById('btnPodcast');
             var panel = document.getElementById('podcastPanel');
             var titleEl = document.getElementById('podcastTitle');
             var dateEl = document.getElementById('podcastDate');
             var statusEl = document.getElementById('podcastStatus');
-            var bodyEl = document.getElementById('podcastBody');
+            var audio = document.getElementById('podcastAudio');
+            var retryBtn = document.getElementById('btnPodcastRetry');
             var closeBtn = document.getElementById('btnClosePodcast');
-            if (!btn || !panel || !titleEl || !dateEl || !statusEl || !bodyEl || !closeBtn) return;
-            var loaded = false;
-            var loading = false;
+            if (!btn || !panel || !titleEl || !dateEl || !statusEl || !audio || !retryBtn || !closeBtn) return;
 
-            // قائمة سماح: https فقط، ونطاقات التواصل محددة؛ أي رابط آخر يُرفض
-            function safeHttpsUrl(value, allowedHosts) {
+            var episode = FALLBACK;
+            var loading = false;
+            var started = false;
+
+            // قائمة سماح صارمة للصوت: https فقط، وanchor.fm أو أي نطاق فرعي من cloudfront.net
+            function safeAudioUrl(value) {
                 if (typeof value !== 'string' || !value.trim()) return '';
                 try {
                     var u = new URL(value.trim());
-                    if (u.protocol !== 'https:') return '';
-                    if (allowedHosts && allowedHosts.indexOf(u.hostname) === -1) return '';
-                    return u.href;
+                    if (u.protocol !== 'https:' || u.username || u.password) return '';
+                    if (u.hostname === 'anchor.fm') return u.href;
+                    if (u.hostname.slice(-15) === '.cloudfront.net') return u.href;
+                    return '';
                 } catch (e) { return ''; }
             }
             function cleanText(value, maxLen) {
@@ -2904,59 +2911,76 @@
                 var ep = {
                     title: cleanText(raw.title || raw.episodeTitle, 200),
                     date: cleanText(raw.date || raw.publishedAt, 40),
-                    audioUrl: safeHttpsUrl(raw.audioUrl || raw.audio_url, null),
-                    instagramUrl: safeHttpsUrl(raw.instagramUrl || raw.instagram, ['instagram.com', 'www.instagram.com']),
-                    facebookUrl: safeHttpsUrl(raw.facebookUrl || raw.facebook, ['facebook.com', 'www.facebook.com'])
+                    audioUrl: safeAudioUrl(raw.audioUrl || raw.audio_url)
                 };
-                if (!ep.title) return null;
-                if (!ep.audioUrl && !ep.instagramUrl && !ep.facebookUrl) return null;
+                // لا روابط خارجية إطلاقاً: بلا صوت مسموح لا تُقبل الحلقة ونبقى على الاحتياطية
+                if (!ep.title || !ep.audioUrl) return null;
                 return ep;
             }
-            function socialButton(label, url, classes) {
-                var a = document.createElement('a');
-                a.href = url;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                a.className = classes;
-                a.textContent = label;
-                return a;
-            }
-            // كل النصوص عبر textContent فقط، بلا innerHTML لبيانات خارجية
-            function render(ep, failureMessage) {
-                titleEl.textContent = ep.title;
-                dateEl.textContent = ep.date ? ('تاريخ الحلقة: ' + ep.date) : '';
-                if (failureMessage) {
-                    statusEl.textContent = failureMessage;
-                    statusEl.classList.remove('hidden');
-                    statusEl.style.display = 'block';
-                } else {
-                    statusEl.textContent = '';
-                    statusEl.classList.add('hidden');
-                    statusEl.style.display = 'none';
-                }
-                bodyEl.textContent = '';
-                if (ep.audioUrl) {
-                    var audio = document.createElement('audio');
-                    audio.controls = true;
-                    audio.preload = 'none'; // لا تشغيل ولا تحميل تلقائي
-                    audio.src = ep.audioUrl;
-                    audio.className = 'w-full';
-                    bodyEl.appendChild(audio);
-                } else {
-                    if (ep.instagramUrl) bodyEl.appendChild(socialButton('▶ شاهد على إنستغرام', ep.instagramUrl,
-                        'px-4 py-2 rounded-lg bg-gradient-to-l from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white text-base font-black shadow transition'));
-                    if (ep.facebookUrl) bodyEl.appendChild(socialButton('▶ شاهد على فيسبوك', ep.facebookUrl,
-                        'px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-base font-black shadow transition'));
-                }
-            }
-            function loadLatest() {
-                if (loaded || loading) return;
-                loading = true;
-                render(FALLBACK, '');
-                statusEl.textContent = 'جارٍ جلب أحدث حلقة…';
+            function showStatus(message, showRetry) {
+                statusEl.textContent = message;
                 statusEl.classList.remove('hidden');
                 statusEl.style.display = 'block';
-                fetch(LATEST_URL, { cache: 'no-store' })
+                if (showRetry) {
+                    retryBtn.classList.remove('hidden');
+                    retryBtn.style.display = 'inline-block';
+                } else {
+                    retryBtn.classList.add('hidden');
+                    retryBtn.style.display = 'none';
+                }
+            }
+            function hideStatus() {
+                statusEl.textContent = '';
+                statusEl.classList.add('hidden');
+                statusEl.style.display = 'none';
+                retryBtn.classList.add('hidden');
+                retryBtn.style.display = 'none';
+            }
+            function updateButton() {
+                var playing = !audio.paused && !audio.ended;
+                btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+                if (playing) btn.textContent = '⏸ إيقاف مؤقت — تك الخليج يعمل الآن';
+                else if (audio.ended) btn.textContent = '▶ إعادة تشغيل تك الخليج — أحدث حلقة';
+                else if (started) btn.textContent = '▶ استئناف تك الخليج — أحدث حلقة';
+                else btn.textContent = '▶ تك الخليج — أحدث حلقة';
+            }
+            function setEpisode(ep) {
+                episode = ep;
+                titleEl.textContent = ep.title;
+                dateEl.textContent = ep.date ? ('تاريخ الحلقة: ' + ep.date) : '';
+                if (audio.src !== ep.audioUrl) {
+                    audio.src = ep.audioUrl;
+                    audio.load();
+                }
+            }
+            function openPanel() {
+                panel.classList.remove('hidden');
+                panel.style.display = 'block';
+                btn.setAttribute('aria-expanded', 'true');
+            }
+            function playNow() {
+                openPanel();
+                started = true;
+                // تشغيل فوري من النقرة نفسها دون انتظار جلب latest.json
+                var result;
+                try { result = audio.play(); } catch (e) { result = null; }
+                updateButton();
+                if (result && typeof result.catch === 'function') {
+                    result.catch(function (err) {
+                        if (err && err.name === 'AbortError') { updateButton(); return; }
+                        showStatus('تعذر تشغيل الحلقة الآن. تحقق من اتصالك ثم اضغط إعادة المحاولة.', true);
+                        updateButton();
+                    });
+                }
+            }
+            function pauseNow() {
+                audio.pause();
+                updateButton();
+            }
+            function loadLatest() {
+                if (loading) return Promise.resolve(false);
+                loading = true;
+                return fetch(LATEST_URL, { cache: 'no-store' })
                     .then(function (res) {
                         if (!res.ok) throw new Error('HTTP ' + res.status);
                         return res.json();
@@ -2964,34 +2988,69 @@
                     .then(function (data) {
                         var ep = sanitize(data);
                         if (!ep) throw new Error('invalid episode data');
-                        loaded = true;
-                        render(ep, '');
+                        // لا نقاطع حلقة تعمل أو بدأت: التبديل فقط قبل بدء التشغيل
+                        if (ep.audioUrl === episode.audioUrl || (audio.paused && audio.currentTime < 0.5)) {
+                            setEpisode(ep);
+                        }
+                        hideStatus();
+                        return true;
                     })
                     .catch(function () {
-                        loaded = false; // إعادة المحاولة عند فتح اللوحة من جديد
-                        render(FALLBACK, 'تعذر جلب أحدث حلقة الآن، فعرضنا آخر حلقة محفوظة عندنا. تحقق من اتصالك ثم أعد فتح اللوحة لاحقاً.');
+                        showStatus('تعذر جلب أحدث حلقة الآن، فجهّزنا آخر حلقة محفوظة عندنا للتشغيل هنا. تحقق من اتصالك ثم اضغط إعادة المحاولة.', true);
+                        return false;
                     })
-                    .finally(function () { loading = false; });
+                    .then(function (ok) { loading = false; return ok; });
             }
-            function openPanel() {
-                panel.classList.remove('hidden');
-                panel.style.display = 'block';
-                btn.setAttribute('aria-expanded', 'true');
-                loadLatest();
+
+            // تجهيز فوري بالحلقة الاحتياطية، وجلب مركزي غير حاجب عند التحميل
+            setEpisode(FALLBACK);
+            updateButton();
+            loadLatest();
+            // تحضير الصوت بعد خمول الصفحة حتى لا يبطئ التقويم، بلا تشغيل تلقائي
+            function prepareAudio() {
+                audio.preload = 'auto';
+                if (audio.paused && audio.currentTime < 0.5) audio.load();
             }
-            function closePanel() {
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(prepareAudio, { timeout: 3000 });
+            } else {
+                window.setTimeout(prepareAudio, 1500);
+            }
+
+            btn.addEventListener('click', function () {
+                if (!audio.paused && !audio.ended) pauseNow();
+                else playNow();
+            });
+            retryBtn.addEventListener('click', function () {
+                showStatus('جارٍ إعادة المحاولة…', false);
+                loadLatest().then(function () {
+                    if (audio.error) audio.load();
+                    playNow();
+                });
+            });
+            closeBtn.addEventListener('click', function () {
+                pauseNow();
                 panel.classList.add('hidden');
                 panel.style.display = 'none';
                 btn.setAttribute('aria-expanded', 'false');
-                var audio = bodyEl.querySelector('audio');
-                if (audio) audio.pause();
-            }
-            btn.addEventListener('click', function () {
-                if (panel.classList.contains('hidden')) openPanel(); else closePanel();
             });
-            closeBtn.addEventListener('click', closePanel);
+            audio.addEventListener('play', function () { started = true; hideStatus(); updateButton(); });
+            audio.addEventListener('pause', updateButton);
+            audio.addEventListener('ended', function () {
+                showStatus('انتهت الحلقة. اضغط الزر أعلى الصفحة لإعادة تشغيلها.', false);
+                updateButton();
+            });
+            audio.addEventListener('error', function () {
+                showStatus('تعذر تحميل صوت الحلقة الآن. تحقق من اتصالك ثم اضغط إعادة المحاولة.', true);
+                updateButton();
+            });
             document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && !panel.classList.contains('hidden')) closePanel();
+                if (e.key === 'Escape' && !panel.classList.contains('hidden')) {
+                    pauseNow();
+                    panel.classList.add('hidden');
+                    panel.style.display = 'none';
+                    btn.setAttribute('aria-expanded', 'false');
+                }
             });
         })();
     </script>
